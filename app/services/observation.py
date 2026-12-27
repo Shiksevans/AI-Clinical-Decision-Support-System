@@ -4,9 +4,16 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import ClinicalObservation, Patient
+from app.models import (
+    ClinicalObservation,
+    Patient,
+)
 
 from app.schemas.observation import ObservationCreate
+
+from app.services.alert_engine import (
+    generate_observation_alerts,
+)
 
 
 class ObservationPatientNotFoundError(Exception):
@@ -53,9 +60,10 @@ def create_observation(
     patient_id: UUID,
     observation_data: ObservationCreate,
 ) -> ClinicalObservation:
-    """Save a new clinical observation."""
+    """Record measurements and generate applicable alerts."""
 
     try:
+
         patient = require_patient(
             db,
             patient_id,
@@ -70,11 +78,29 @@ def create_observation(
 
         observation = ClinicalObservation(
             patient_id=patient_id,
-            **observation_data.model_dump(),
+            **observation_data.model_dump(
+                exclude={"eligible_adult_demo"}
+            ),
         )
 
         db.add(observation)
+
+        # Obtain UUID without committing the transaction.
+        db.flush()
+
+        # Evaluate eligible synthetic observations.
+        if observation_data.eligible_adult_demo:
+
+            generate_observation_alerts(
+                db=db,
+                observation=observation,
+                patient=patient,
+                eligible_adult=True,
+            )
+
+        # Save observation and alerts together.
         db.commit()
+
         db.refresh(observation)
 
         return observation
@@ -88,7 +114,6 @@ def get_observation_by_id(
     db: Session,
     observation_id: UUID,
 ) -> ClinicalObservation:
-    """Retrieve a single observation."""
 
     observation = db.get(
         ClinicalObservation,
@@ -109,7 +134,6 @@ def get_patient_observations(
     page: int = 1,
     limit: int = 10,
 ) -> dict:
-    """Retrieve paginated observation history."""
 
     require_patient(db, patient_id)
 
@@ -158,7 +182,6 @@ def get_latest_observation(
     db: Session,
     patient_id: UUID,
 ) -> ClinicalObservation:
-    """Retrieve the most recent observation."""
 
     require_patient(db, patient_id)
 
@@ -191,7 +214,6 @@ def get_observation_trends(
     patient_id: UUID,
     limit: int = 50,
 ) -> dict:
-    """Return the latest readings in chronological order."""
 
     require_patient(db, patient_id)
 

@@ -23,32 +23,27 @@ class ObservationCreate(BaseModel):
     heart_rate: int = Field(
         ge=0,
         strict=True,
-        description="Heart rate in beats per minute",
     )
 
     respiratory_rate: int = Field(
         ge=0,
         strict=True,
-        description="Breaths per minute",
     )
 
     oxygen_saturation: int = Field(
         ge=0,
         le=100,
         strict=True,
-        description="Oxygen saturation percentage",
     )
 
     systolic_bp: int = Field(
         ge=0,
         strict=True,
-        description="Systolic blood pressure in mmHg",
     )
 
     diastolic_bp: int = Field(
         ge=0,
         strict=True,
-        description="Diastolic blood pressure in mmHg",
     )
 
     temperature_c: Decimal = Field(
@@ -56,12 +51,10 @@ class ObservationCreate(BaseModel):
         lt=100,
         max_digits=4,
         decimal_places=1,
-        description="Temperature in degrees Celsius",
     )
 
     supplemental_oxygen: bool = Field(
         strict=True,
-        description="Whether supplemental oxygen is used",
     )
 
     consciousness: Literal[
@@ -75,6 +68,15 @@ class ObservationCreate(BaseModel):
 
     recorded_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)
+    )
+
+    eligible_adult_demo: bool = Field(
+        default=False,
+        strict=True,
+        description=(
+            "Enable component rule evaluation for an "
+            "eligible synthetic adult scenario."
+        ),
     )
 
     @field_validator("recorded_at")
@@ -109,7 +111,7 @@ class ObservationCreate(BaseModel):
 
 
 class ObservationResponse(BaseModel):
-    """Complete clinical observation response."""
+    """Complete observation response."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -135,15 +137,12 @@ class ObservationResponse(BaseModel):
 
 
 class ObservationListResponse(BaseModel):
-    """Paginated clinical observation history."""
 
     patient_id: UUID
-
     total: int
     page: int
     limit: int
     total_pages: int
-
     has_next: bool
     has_previous: bool
 
@@ -151,26 +150,23 @@ class ObservationListResponse(BaseModel):
 
 
 class ObservationTrend(BaseModel):
-    """Clinical measurements for trend charts."""
 
     model_config = ConfigDict(from_attributes=True)
 
     recorded_at: datetime
-
     heart_rate: int
     respiratory_rate: int
     oxygen_saturation: int
 
     systolic_bp: int
     diastolic_bp: int
-
     temperature_c: float
+
     supplemental_oxygen: bool
     consciousness: str
 
 
 class ObservationTrendResponse(BaseModel):
-    """Chronologically ordered trend data."""
 
     patient_id: UUID
     total: int
