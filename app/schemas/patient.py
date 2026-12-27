@@ -73,7 +73,7 @@ class PatientCreate(BaseModel):
 
 
 class PatientResponse(BaseModel):
-    """Format registered patient information."""
+    """Complete patient information."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -97,3 +97,29 @@ class PatientResponse(BaseModel):
     is_active: bool
     created_at: datetime
     updated_at: datetime
+
+
+class PatientSummary(BaseModel):
+    """Patient information displayed in search results."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    medical_record_number: str
+    full_name: str
+    age: int
+    sex: str
+    is_active: bool
+    created_at: datetime
+
+
+class PatientListResponse(BaseModel):
+    """Paginated patient records."""
+
+    total: int
+    page: int
+    limit: int
+    total_pages: int
+    has_next: bool
+    has_previous: bool
+    patients: list[PatientSummary]
