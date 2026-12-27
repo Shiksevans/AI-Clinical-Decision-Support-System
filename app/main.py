@@ -1,19 +1,31 @@
-"""Clinical decision support portfolio project. Synthetic data only."""
 from fastapi import FastAPI
 
+from app.routers import patients
+
+
 app = FastAPI(
-    title="Clinical Decision Support System",
-    version="0.1.0",
-    description="Educational simulation only. Never enter real patient information.",
+    title="WardLight AI - Clinical Decision Support System",
+    version="0.2.0",
+    description=(
+        "AI-powered clinical decision support portfolio project. "
+        "Synthetic patient data only. "
+        "Not validated for clinical use."
+    ),
 )
+
+
+app.include_router(patients.router)
 
 
 @app.get("/", tags=["System"])
 def index() -> dict[str, str]:
-    return {"service": app.title, "docs": "/docs", "mode": "simulation"}
+    return {
+        "service": app.title,
+        "docs": "/docs",
+        "mode": "simulation",
+    }
 
 
 @app.get("/health", tags=["System"])
 def health() -> dict[str, str]:
-    """Check whether the API process is responding."""
     return {"status": "ok"}
