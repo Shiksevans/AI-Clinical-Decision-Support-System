@@ -6,6 +6,7 @@ from app.routers import (
     patient_management,
     observations,
     news2,
+    alerts,
 )
 
 from app.services.alert_engine import (
@@ -15,19 +16,17 @@ from app.services.alert_engine import (
 
 app = FastAPI(
     title="WardLight AI - Clinical Decision Support System",
-    version="0.6.0",
+    version="0.7.0",
     description=(
         "Clinical decision support portfolio project. "
         "Patient management, clinical observations, "
-        "vital signs monitoring, explainable alerts "
-        "and NEWS2 risk assessments. "
+        "vital signs monitoring, NEWS2 assessments, "
+        "explainable alerts and alert management. "
         "Synthetic data only. "
         "Not validated for clinical use."
     ),
 )
 
-
-# Register API routers
 
 app.include_router(patients.router)
 
@@ -37,8 +36,8 @@ app.include_router(observations.router)
 
 app.include_router(news2.router)
 
+app.include_router(alerts.router)
 
-# Exception handlers
 
 @app.exception_handler(AlertEligibilityError)
 async def handle_alert_eligibility(
@@ -53,8 +52,6 @@ async def handle_alert_eligibility(
         },
     )
 
-
-# System endpoints
 
 @app.get("/", tags=["System"])
 def index() -> dict[str, str]:
