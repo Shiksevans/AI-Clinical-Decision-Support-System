@@ -15,6 +15,10 @@ from app.services.alert_engine import (
     generate_observation_alerts,
 )
 
+from app.services.news2_assessment import (
+    create_news2_assessment,
+)
+
 
 class ObservationPatientNotFoundError(Exception):
     """Patient does not exist."""
@@ -33,12 +37,14 @@ def require_patient(
     patient_id: UUID,
     lock: bool = False,
 ) -> Patient:
+    """Retrieve and validate a patient record."""
 
     statement = select(Patient).where(
         Patient.id == patient_id
     )
 
     if lock:
+
         statement = (
             statement
             .with_for_update()
@@ -60,7 +66,10 @@ def create_observation(
     patient_id: UUID,
     observation_data: ObservationCreate,
 ) -> ClinicalObservation:
-    """Record measurements and generate applicable alerts."""
+    """
+    Record clinical measurements, generate alerts
+    and calculate eligible NEWS2 assessments.
+    """
 
     try:
 
@@ -76,19 +85,26 @@ def create_observation(
                 "for an inactive patient."
             )
 
+        # Exclude evaluation settings from observation data.
+        evaluation_fields = {
+            "eligible_adult_demo",
+            "calculate_news2",
+            "pregnant",
+            "oxygen_scale",
+            "scale2_confirmed",
+        }
+
         observation = ClinicalObservation(
             patient_id=patient_id,
             **observation_data.model_dump(
-                exclude={"eligible_adult_demo"}
+                exclude=evaluation_fields
             ),
         )
 
         db.add(observation)
-
-        # Obtain UUID without committing the transaction.
         db.flush()
 
-        # Evaluate eligible synthetic observations.
+        # Generate individual clinical alerts.
         if observation_data.eligible_adult_demo:
 
             generate_observation_alerts(
@@ -98,14 +114,28 @@ def create_observation(
                 eligible_adult=True,
             )
 
-        # Save observation and alerts together.
-        db.commit()
+        # Calculate NEWS2 assessment.
+        if observation_data.calculate_news2:
 
+            create_news2_assessment(
+                db=db,
+                observation=observation,
+                patient=patient,
+                pregnant=observation_data.pregnant,
+                oxygen_scale=observation_data.oxygen_scale,
+                scale2_confirmed=(
+                    observation_data.scale2_confirmed
+                ),
+            )
+
+        # Save observations, alerts and assessments together.
+        db.commit()
         db.refresh(observation)
 
         return observation
 
     except Exception:
+
         db.rollback()
         raise
 
@@ -114,6 +144,7 @@ def get_observation_by_id(
     db: Session,
     observation_id: UUID,
 ) -> ClinicalObservation:
+    """Retrieve an individual clinical observation."""
 
     observation = db.get(
         ClinicalObservation,
@@ -134,6 +165,7 @@ def get_patient_observations(
     page: int = 1,
     limit: int = 10,
 ) -> dict:
+    """Retrieve paginated clinical observation history."""
 
     require_patient(db, patient_id)
 
@@ -150,6 +182,7 @@ def get_patient_observations(
     total = db.scalar(count_statement) or 0
 
     offset = (page - 1) * limit
+
     total_pages = ceil(total / limit)
 
     statement = (
@@ -182,6 +215,7 @@ def get_latest_observation(
     db: Session,
     patient_id: UUID,
 ) -> ClinicalObservation:
+    """Retrieve the latest recorded clinical observation."""
 
     require_patient(db, patient_id)
 
@@ -214,6 +248,10 @@ def get_observation_trends(
     patient_id: UUID,
     limit: int = 50,
 ) -> dict:
+    """
+    Retrieve clinical observation trends
+    in chronological order.
+    """
 
     require_patient(db, patient_id)
 
@@ -233,6 +271,7 @@ def get_observation_trends(
 
     readings = list(db.scalars(statement).all())
 
+    # Arrange readings from oldest to newest.
     readings.reverse()
 
     return {

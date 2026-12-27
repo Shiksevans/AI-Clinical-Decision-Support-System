@@ -13,7 +13,6 @@ from pydantic import (
 
 
 class ObservationCreate(BaseModel):
-    """Validate incoming clinical observations."""
 
     model_config = ConfigDict(
         extra="forbid",
@@ -73,10 +72,28 @@ class ObservationCreate(BaseModel):
     eligible_adult_demo: bool = Field(
         default=False,
         strict=True,
-        description=(
-            "Enable component rule evaluation for an "
-            "eligible synthetic adult scenario."
-        ),
+    )
+
+    calculate_news2: bool = Field(
+        default=False,
+        strict=True,
+    )
+
+    pregnant: bool | None = Field(
+        default=None,
+        strict=True,
+    )
+
+    oxygen_scale: int | None = Field(
+        default=None,
+        ge=1,
+        le=2,
+        strict=True,
+    )
+
+    scale2_confirmed: bool = Field(
+        default=False,
+        strict=True,
     )
 
     @field_validator("recorded_at")
@@ -99,7 +116,7 @@ class ObservationCreate(BaseModel):
         return value
 
     @model_validator(mode="after")
-    def validate_blood_pressure(self):
+    def validate_observation(self):
 
         if self.systolic_bp < self.diastolic_bp:
             raise ValueError(
@@ -107,11 +124,44 @@ class ObservationCreate(BaseModel):
                 "than diastolic pressure."
             )
 
+        if self.calculate_news2:
+
+            if not self.eligible_adult_demo:
+                raise ValueError(
+                    "Explicit demo eligibility is required."
+                )
+
+            if self.pregnant is not False:
+                raise ValueError(
+                    "Only confirmed non-pregnant "
+                    "synthetic cases are supported."
+                )
+
+            if self.oxygen_scale is None:
+                raise ValueError(
+                    "An oxygen scale must be selected."
+                )
+
+            if (
+                self.oxygen_scale == 2
+                and not self.scale2_confirmed
+            ):
+                raise ValueError(
+                    "Scale 2 requires explicit confirmation."
+                )
+
+        if (
+            self.scale2_confirmed
+            and self.oxygen_scale != 2
+        ):
+            raise ValueError(
+                "Scale 2 confirmation requires Scale 2."
+            )
+
         return self
 
 
 class ObservationResponse(BaseModel):
-    """Complete observation response."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -139,10 +189,12 @@ class ObservationResponse(BaseModel):
 class ObservationListResponse(BaseModel):
 
     patient_id: UUID
+
     total: int
     page: int
     limit: int
     total_pages: int
+
     has_next: bool
     has_previous: bool
 
@@ -154,14 +206,15 @@ class ObservationTrend(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     recorded_at: datetime
+
     heart_rate: int
     respiratory_rate: int
     oxygen_saturation: int
 
     systolic_bp: int
     diastolic_bp: int
-    temperature_c: float
 
+    temperature_c: float
     supplemental_oxygen: bool
     consciousness: str
 
