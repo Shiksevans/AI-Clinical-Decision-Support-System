@@ -1,0 +1,220 @@
+from math import ceil
+from uuid import UUID
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models import ClinicalObservation, Patient
+
+from app.schemas.observation import ObservationCreate
+
+
+class ObservationPatientNotFoundError(Exception):
+    """Patient does not exist."""
+
+
+class InactivePatientError(Exception):
+    """Patient is inactive."""
+
+
+class ObservationNotFoundError(Exception):
+    """Observation does not exist."""
+
+
+def require_patient(
+    db: Session,
+    patient_id: UUID,
+    lock: bool = False,
+) -> Patient:
+
+    statement = select(Patient).where(
+        Patient.id == patient_id
+    )
+
+    if lock:
+        statement = (
+            statement
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+
+    patient = db.scalar(statement)
+
+    if patient is None:
+        raise ObservationPatientNotFoundError(
+            "Patient not found."
+        )
+
+    return patient
+
+
+def create_observation(
+    db: Session,
+    patient_id: UUID,
+    observation_data: ObservationCreate,
+) -> ClinicalObservation:
+    """Save a new clinical observation."""
+
+    try:
+        patient = require_patient(
+            db,
+            patient_id,
+            lock=True,
+        )
+
+        if not patient.is_active:
+            raise InactivePatientError(
+                "Cannot record observations "
+                "for an inactive patient."
+            )
+
+        observation = ClinicalObservation(
+            patient_id=patient_id,
+            **observation_data.model_dump(),
+        )
+
+        db.add(observation)
+        db.commit()
+        db.refresh(observation)
+
+        return observation
+
+    except Exception:
+        db.rollback()
+        raise
+
+
+def get_observation_by_id(
+    db: Session,
+    observation_id: UUID,
+) -> ClinicalObservation:
+    """Retrieve a single observation."""
+
+    observation = db.get(
+        ClinicalObservation,
+        observation_id,
+    )
+
+    if observation is None:
+        raise ObservationNotFoundError(
+            "Observation not found."
+        )
+
+    return observation
+
+
+def get_patient_observations(
+    db: Session,
+    patient_id: UUID,
+    page: int = 1,
+    limit: int = 10,
+) -> dict:
+    """Retrieve paginated observation history."""
+
+    require_patient(db, patient_id)
+
+    condition = (
+        ClinicalObservation.patient_id == patient_id
+    )
+
+    count_statement = (
+        select(func.count())
+        .select_from(ClinicalObservation)
+        .where(condition)
+    )
+
+    total = db.scalar(count_statement) or 0
+
+    offset = (page - 1) * limit
+    total_pages = ceil(total / limit)
+
+    statement = (
+        select(ClinicalObservation)
+        .where(condition)
+        .order_by(
+            ClinicalObservation.recorded_at.desc(),
+            ClinicalObservation.created_at.desc(),
+            ClinicalObservation.id.desc(),
+        )
+        .offset(offset)
+        .limit(limit)
+    )
+
+    observations = db.scalars(statement).all()
+
+    return {
+        "patient_id": patient_id,
+        "total": total,
+        "page": page,
+        "limit": limit,
+        "total_pages": total_pages,
+        "has_next": page < total_pages,
+        "has_previous": page > 1 and total > 0,
+        "observations": observations,
+    }
+
+
+def get_latest_observation(
+    db: Session,
+    patient_id: UUID,
+) -> ClinicalObservation:
+    """Retrieve the most recent observation."""
+
+    require_patient(db, patient_id)
+
+    statement = (
+        select(ClinicalObservation)
+        .where(
+            ClinicalObservation.patient_id
+            == patient_id
+        )
+        .order_by(
+            ClinicalObservation.recorded_at.desc(),
+            ClinicalObservation.created_at.desc(),
+            ClinicalObservation.id.desc(),
+        )
+        .limit(1)
+    )
+
+    observation = db.scalar(statement)
+
+    if observation is None:
+        raise ObservationNotFoundError(
+            "No observations recorded for this patient."
+        )
+
+    return observation
+
+
+def get_observation_trends(
+    db: Session,
+    patient_id: UUID,
+    limit: int = 50,
+) -> dict:
+    """Return the latest readings in chronological order."""
+
+    require_patient(db, patient_id)
+
+    statement = (
+        select(ClinicalObservation)
+        .where(
+            ClinicalObservation.patient_id
+            == patient_id
+        )
+        .order_by(
+            ClinicalObservation.recorded_at.desc(),
+            ClinicalObservation.created_at.desc(),
+            ClinicalObservation.id.desc(),
+        )
+        .limit(limit)
+    )
+
+    readings = list(db.scalars(statement).all())
+
+    readings.reverse()
+
+    return {
+        "patient_id": patient_id,
+        "total": len(readings),
+        "trends": readings,
+    }
