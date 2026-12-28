@@ -2,10 +2,15 @@
 
 from decimal import Decimal
 from functools import lru_cache
-from math import isfinite
+from uuid import UUID
 from typing import Annotated
 
-import joblib
+from fastapi import Depends
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.ml.runtime import load_resources, ModelUnavailable
+from app.services.ai_assessment import assess_observation
 import pandas as pd
 
 from fastapi import APIRouter, HTTPException
@@ -117,66 +122,10 @@ class Explanation(Prediction):
 
 @lru_cache(maxsize=1)
 def resources():
-
     try:
-
-        # Load the trusted local calibrated model.
-        bundle = joblib.load(
-            DATA / "isolation_v1_1.joblib"
-        )
-
-        # Load synthetic reference observations.
-        df = pd.read_csv(
-            DATA / "wardlight_synthetic_v1.csv"
-        )
-
-        train = df.loc[
-            df["split"] == "train"
-        ]
-
-        # Validate the training partition.
-        if (
-            len(train) != 8000
-            or not train["injected_shift"].eq(0).all()
-        ):
-
-            raise ValueError(
-                "Unexpected training partition"
-            )
-
-        # Calculate reference medians using training data.
-        reference = train[
-            FEATURES
-        ].median().to_dict()
-
-        # Validate model metadata.
-        if (
-            bundle["version"] != "1.1.0"
-            or not isfinite(bundle["threshold"])
-        ):
-
-            raise ValueError(
-                "Unexpected model metadata"
-            )
-
-        # Verify model compatibility and inference.
-        explain(
-            bundle,
-            reference,
-            reference,
-        )
-
-        return bundle, reference
-
-    except Exception as exc:
-
-        raise HTTPException(
-            status_code=503,
-            detail=(
-                "AI unavailable. "
-                "Check local model and dataset."
-            ),
-        ) from exc
+        return load_resources(DATA)
+    except ModelUnavailable as exc:
+        raise HTTPException(503, "AI unavailable. Check local model and dataset.") from exc
 
 
 # --------------------------------------------------
@@ -292,3 +241,29 @@ def explanation(
     return Explanation(
         **result
     )
+
+
+class SavedAssessment(Explanation):
+    id: UUID
+    observation_id: UUID
+
+
+@router.post("/observations/{observation_id}/assessment",
+             summary="Save or retrieve a synthetic observation assessment")
+def save_assessment(observation_id: UUID, db: Session = Depends(get_db)) -> SavedAssessment:
+    """Explicit simulation request. Repeated calls return the same version."""
+    bundle, reference = resources()
+    try:
+        row = assess_observation(db, observation_id, bundle, reference)
+        if row is None:
+            raise HTTPException(404, "Observation not found")
+        response = SavedAssessment(
+            id=row.id, observation_id=row.observation_id, version=row.model_version,
+            score=row.anomaly_score, threshold=row.threshold, flagged=row.flagged,
+            effects=row.feature_effects, simulation_only=row.simulation_only,
+        )
+        db.commit()
+        return response
+    except Exception:
+        db.rollback()
+        raise
