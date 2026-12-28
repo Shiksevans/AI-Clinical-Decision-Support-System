@@ -328,7 +328,15 @@ type Patient = {
 };
 type Page = { patients: Patient[]; total: number; has_next: boolean };
 
-function Directory({ query, refresh }: { query: string; refresh: number }) {
+function Directory({
+  query,
+  refresh,
+  reload,
+}: {
+  query: string;
+  refresh: number;
+  reload: () => void;
+}) {
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<{ key: string; data: Page | null }>();
   const key = query + "|" + page + "|" + refresh;
@@ -383,7 +391,11 @@ function Directory({ query, refresh }: { query: string; refresh: number }) {
             {data.patients.map((p) => (
               <tr key={p.id}>
                 <td>
-                  <PatientProfile id={p.id} name={p.full_name} />
+                  <PatientProfile
+                    reload={reload}
+                    id={p.id}
+                    name={p.full_name}
+                  />
                 </td>
                 <td>{p.medical_record_number}</td>
                 <td>{p.age}</td>
@@ -451,7 +463,8 @@ export default function App() {
   useEffect(() => {
     if (!auto) return;
     const timer = setInterval(() => {
-      if (!document.hidden) setRefresh((n) => n + 1);
+      if (!document.hidden && !document.querySelector("dialog[open]"))
+        setRefresh((n) => n + 1);
     }, 60000);
     return () => clearInterval(timer);
   }, [auto]);
@@ -634,7 +647,12 @@ export default function App() {
             </section>
           )}
           {tab === 3 && (
-            <Directory key={query} query={query} refresh={refresh} />
+            <Directory
+              reload={() => setRefresh((n) => n + 1)}
+              key={query}
+              query={query}
+              refresh={refresh}
+            />
           )}
           {data && tab === 4 && (
             <section>

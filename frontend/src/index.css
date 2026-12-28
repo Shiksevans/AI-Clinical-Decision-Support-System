@@ -821,3 +821,52 @@ button:disabled {
   color: var(--ink);
   margin: 0;
 }
+.patient-tools {
+  margin-block: 16px;
+}
+.tool-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.tool-row button {
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  padding: 8px 12px;
+}
+.tool-row button[aria-pressed="true"] {
+  color: var(--mint);
+  border-color: currentColor;
+}
+.patient-tools .records {
+  max-height: 310px;
+  overflow: auto;
+}
+.patient-tools .records article {
+  display: block;
+  background: none;
+  color: inherit;
+  border-bottom: 1px solid var(--edge);
+  padding: 12px 0;
+}
+.records article span {
+  display: inline-block;
+  margin-right: 12px;
+}
+.records meter {
+  width: 55%;
+  margin-left: 10px;
+}
+.registration .patient-tools form {
+  padding: 0;
+}
+.registration .patient-tools input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--mint);
+}
+.patient-tools [role="status"] {
+  color: var(--ink);
+  font-weight: 600;
+}

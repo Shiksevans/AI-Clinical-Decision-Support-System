@@ -1,8 +1,11 @@
+import Actions from "./ProfileActions";
 import { useEffect, useRef, useState } from "react";
 import { UserRound, X, ChevronRight } from "lucide-react";
 import { patientCollection } from "./patientRoute";
 
-type Person = {
+export type Person = {
+  first_name: string;
+  last_name: string;
   id: string;
   full_name: string;
   medical_record_number: string;
@@ -131,9 +134,12 @@ function History({
   );
 }
 function Profile({ id, close }: { id: string; close: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [version, update] = useState(0);
+  const [person, change] = useState<Person>();
   const dialog = useRef<HTMLDialogElement>(null);
   const [page, move] = useState(0);
-  const { value: p, status } = useData<Person>(
+  const { value: original, status } = useData<Person>(
     patientCollection + encodeURIComponent(id),
     (v) =>
       v?.id === id &&
@@ -145,19 +151,23 @@ function Profile({ id, close }: { id: string; close: () => void }) {
     el.showModal();
     return () => el.close();
   }, []);
+  const p = person ?? original;
   return (
     <dialog
       ref={dialog}
       className="registration profile-sheet"
       aria-label="Patient profile"
-      onCancel={close}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) close();
+      }}
     >
       <div className="form-head">
         <h2>
           <UserRound />
           Patient profile
         </h2>
-        <button aria-label="Close profile" onClick={close}>
+        <button disabled={busy} aria-label="Close profile" onClick={close}>
           <X />
         </button>
       </div>
@@ -170,27 +180,45 @@ function Profile({ id, close }: { id: string; close: () => void }) {
             <p>
               {p.medical_record_number} · {p.is_active ? "Active" : "Inactive"}
             </p>
-            <dl>
-              {Object.entries({
-                "Date of birth": p.date_of_birth,
-                Age: p.age + " years",
-                Sex: p.sex,
-                "Blood group": p.blood_group,
-                Phone: p.phone_number,
-                Registered: new Date(p.created_at).toLocaleDateString(),
-                Allergies: p.allergies,
-                "Medical history": p.medical_history,
-                "Patient ID": p.id,
-              }).map(([key, val]) => (
-                <div key={key}>
-                  <dt>{key}</dt>
-                  <dd>{val || "Not recorded"}</dd>
-                </div>
-              ))}
-            </dl>
+            <Actions
+              p={p}
+              busy={busy}
+              setBusy={setBusy}
+              changed={(v) => {
+                if (v) change(v);
+                move(0);
+                update((n) => n + 1);
+              }}
+            />
+            <details open>
+              <summary>Patient details</summary>
+              <dl>
+                {Object.entries({
+                  "Date of birth": p.date_of_birth,
+                  Age: p.age + " years",
+                  Sex: p.sex,
+                  "Blood group": p.blood_group,
+                  Phone: p.phone_number,
+                  Registered: new Date(p.created_at).toLocaleDateString(),
+                  Allergies: p.allergies,
+                  "Medical history": p.medical_history,
+                  "Patient ID": p.id,
+                }).map(([key, val]) => (
+                  <div key={key}>
+                    <dt>{key}</dt>
+                    <dd>{val || "Not recorded"}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
             <h2>AI assessment history</h2>
             <p>Synthetic anomaly scores · Newest first</p>
-            <History key={page} id={id} page={page} move={move} />
+            <History
+              key={version + "-" + page}
+              id={id}
+              page={page}
+              move={move}
+            />
           </>
         )}
       </div>
@@ -200,7 +228,9 @@ function Profile({ id, close }: { id: string; close: () => void }) {
 export default function PatientProfile({
   id,
   name,
+  reload,
 }: {
+  reload: () => void;
   id: string;
   name: string;
 }) {
@@ -211,7 +241,15 @@ export default function PatientProfile({
         <ChevronRight size={16} />
         {name}
       </button>
-      {open && <Profile id={id} close={() => setOpen(false)} />}
+      {open && (
+        <Profile
+          id={id}
+          close={() => {
+            setOpen(false);
+            reload();
+          }}
+        />
+      )}
     </>
   );
 }
