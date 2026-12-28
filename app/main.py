@@ -31,6 +31,9 @@ app.include_router(ai.router)
 app.include_router(ai_history.router)
 app.include_router(dashboard.router)
 
+from app.routers.ward import router as ward_observation_router
+app.include_router(ward_observation_router)
+
 
 @app.exception_handler(AlertEligibilityError)
 async def handle_alert_eligibility(request: Request, error: AlertEligibilityError):
