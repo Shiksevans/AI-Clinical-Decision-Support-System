@@ -1,3 +1,5 @@
+"""WardLight AI application entry point."""
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
@@ -8,6 +10,7 @@ from app.routers import (
     news2,
     alerts,
     guidelines,
+    ai,
 )
 
 from app.services.alert_engine import (
@@ -15,32 +18,89 @@ from app.services.alert_engine import (
 )
 
 
+# --------------------------------------------------
+# Application configuration
+# --------------------------------------------------
+
 app = FastAPI(
     title="WardLight AI - Clinical Decision Support System",
-    version="0.8.0",
+    version="0.9.0",
     description=(
-        "Clinical decision support portfolio project. "
+        "AI-powered clinical decision support "
+        "portfolio project. "
         "Patient management, clinical observations, "
         "vital signs monitoring, NEWS2 assessments, "
-        "explainable alerts and clinical guidelines. "
+        "explainable clinical alerts, "
+        "clinical guideline management, "
+        "machine learning anomaly detection "
+        "and feature-level AI explanations. "
         "Synthetic data only. "
         "Not validated for clinical use."
     ),
 )
 
 
-app.include_router(patients.router)
+# --------------------------------------------------
+# Patient management
+# --------------------------------------------------
 
-app.include_router(patient_management.router)
+app.include_router(
+    patients.router
+)
 
-app.include_router(observations.router)
+app.include_router(
+    patient_management.router
+)
 
-app.include_router(news2.router)
 
-app.include_router(alerts.router)
+# --------------------------------------------------
+# Clinical observations
+# --------------------------------------------------
 
-app.include_router(guidelines.router)
+app.include_router(
+    observations.router
+)
 
+
+# --------------------------------------------------
+# Clinical risk assessments
+# --------------------------------------------------
+
+app.include_router(
+    news2.router
+)
+
+
+# --------------------------------------------------
+# Clinical alerts
+# --------------------------------------------------
+
+app.include_router(
+    alerts.router
+)
+
+
+# --------------------------------------------------
+# Clinical reference library
+# --------------------------------------------------
+
+app.include_router(
+    guidelines.router
+)
+
+
+# --------------------------------------------------
+# Artificial intelligence
+# --------------------------------------------------
+
+app.include_router(
+    ai.router
+)
+
+
+# --------------------------------------------------
+# Exception handling
+# --------------------------------------------------
 
 @app.exception_handler(AlertEligibilityError)
 async def handle_alert_eligibility(
@@ -56,7 +116,14 @@ async def handle_alert_eligibility(
     )
 
 
-@app.get("/", tags=["System"])
+# --------------------------------------------------
+# System endpoints
+# --------------------------------------------------
+
+@app.get(
+    "/",
+    tags=["System"],
+)
 def index() -> dict[str, str]:
 
     return {
@@ -67,7 +134,12 @@ def index() -> dict[str, str]:
     }
 
 
-@app.get("/health", tags=["System"])
+@app.get(
+    "/health",
+    tags=["System"],
+)
 def health() -> dict[str, str]:
 
-    return {"status": "ok"}
+    return {
+        "status": "ok"
+    }
