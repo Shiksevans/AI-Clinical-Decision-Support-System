@@ -1,3 +1,4 @@
+import PatientProfile from "./PatientProfile";
 import { directoryUrl } from "./patientRoute";
 import RegisterPatient from "./RegisterPatient";
 import { UserPlus } from "lucide-react";
@@ -366,7 +367,7 @@ function Directory({ query, refresh }: { query: string; refresh: number }) {
         Patient directory
       </h2>
       <p>
-        {data.total} results · Page {page}
+        {data.total} {data.total === 1 ? "result" : "results"} · Page {page}
       </p>
       <div className="scroll">
         <table>
@@ -382,10 +383,7 @@ function Directory({ query, refresh }: { query: string; refresh: number }) {
             {data.patients.map((p) => (
               <tr key={p.id}>
                 <td>
-                  <details>
-                    <summary>{p.full_name}</summary>
-                    {p.id}
-                  </details>
+                  <PatientProfile id={p.id} name={p.full_name} />
                 </td>
                 <td>{p.medical_record_number}</td>
                 <td>{p.age}</td>

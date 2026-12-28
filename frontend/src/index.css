@@ -771,3 +771,53 @@ button:disabled {
     font-size: 13px;
   }
 }
+.profile-link {
+  color: var(--mint);
+  text-align: left;
+}
+.profile-sheet {
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+.profile-sheet .receipt {
+  display: block;
+  text-align: left;
+}
+.profile-sheet .receipt h2 {
+  margin-top: 12px;
+}
+.profile-sheet dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+  background: var(--edge);
+  padding: 18px;
+  border-radius: 12px;
+  margin: 20px 0;
+}
+.profile-sheet dl div:nth-child(n + 7) {
+  grid-column: 1/-1;
+}
+.profile-sheet dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.profile-sheet dd {
+  white-space: pre-wrap;
+}
+.profile-sheet .assessment-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--edge);
+  margin-top: 14px;
+  padding-top: 14px;
+  flex-wrap: wrap;
+}
+.profile-sheet .assessment-row strong {
+  font-size: inherit;
+  color: var(--ink);
+  margin: 0;
+}
