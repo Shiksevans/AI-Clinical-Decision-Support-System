@@ -1,3 +1,6 @@
+import { directoryUrl } from "./patientRoute";
+import RegisterPatient from "./RegisterPatient";
+import { UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   Menu,
@@ -332,9 +335,7 @@ function Directory({ query, refresh }: { query: string; refresh: number }) {
     const ctrl = new AbortController();
     const id = setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ page: String(page), limit: "10" });
-        if (query.trim()) params.set("search", query.trim());
-        const res = await fetch("/api/patients/?" + params, {
+        const res = await fetch(directoryUrl(query, page), {
           signal: ctrl.signal,
         });
         if (!res.ok) throw Error();
@@ -410,6 +411,7 @@ function Directory({ query, refresh }: { query: string; refresh: number }) {
 }
 
 export default function App() {
+  const [register, setRegister] = useState(false);
   const [tab, setTab] = useState(0);
   const [data, setData] = useState<Data | null>(null);
   const [state, setState] = useState("loading");
@@ -507,6 +509,17 @@ export default function App() {
               </button>
             );
           })}
+          <button
+            title="Register patient"
+            aria-label="Register patient"
+            onClick={() => {
+              setMobile(false);
+              setRegister(true);
+            }}
+          >
+            <UserPlus size={19} />
+            <span>Register patient</span>
+          </button>
         </nav>
         <div className="profile">
           <b>ES</b>
@@ -587,6 +600,15 @@ export default function App() {
                   : "Synthetic data only"}
               </p>
             </div>
+            {(tab === 0 || tab === 3) && (
+              <button
+                className="primary start"
+                onClick={() => setRegister(true)}
+              >
+                <UserPlus size={17} />
+                Add patient
+              </button>
+            )}
             <button
               className="auto"
               aria-pressed={auto}
@@ -670,6 +692,16 @@ export default function App() {
                 </section>
               )}
             </>
+          )}
+          {register && (
+            <RegisterPatient
+              close={() => setRegister(false)}
+              registered={(mrn) => {
+                go(3);
+                setQuery(mrn);
+                setRefresh((n) => n + 1);
+              }}
+            />
           )}
           <footer>
             WardLight AI · Synthetic observations only · Not for clinical use

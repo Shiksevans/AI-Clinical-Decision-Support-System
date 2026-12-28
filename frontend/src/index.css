@@ -630,3 +630,144 @@ button:disabled {
     margin-left: auto;
   }
 }
+.primary {
+  background: #41dec4;
+  color: #06251f;
+  padding: 11px 16px;
+  border-radius: 9px;
+  font-weight: 650;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.primary:hover {
+  background: #74f6d9;
+  color: #06251f;
+}
+.start {
+  margin-left: auto;
+}
+.start + .auto {
+  margin-left: 10px;
+}
+.registration {
+  background: var(--card);
+  color: var(--ink);
+  margin: auto;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  width: min(660px, 94vw);
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+  box-shadow: 0 20px 90px #0005;
+}
+.registration::backdrop {
+  background: #030c1dc4;
+  backdrop-filter: blur(5px);
+}
+.form-head,
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 19px 26px;
+  border-bottom: 1px solid var(--edge);
+}
+.registration form,
+.receipt {
+  padding: 18px 26px;
+}
+.registration fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin: 20px 0;
+  min-width: 0;
+}
+.registration legend {
+  font-size: 14px;
+  color: var(--mint);
+  font-weight: bold;
+  margin-bottom: 12px;
+}
+.registration label {
+  display: grid;
+  gap: 5px;
+  border: 0;
+  padding: 0;
+  font-size: 14px;
+  min-width: 0;
+}
+.registration input,
+.registration select,
+.registration textarea,
+.registration output {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 10px;
+  color: var(--ink);
+  font-size: 15px;
+}
+.registration output {
+  color: var(--muted);
+}
+.registration :focus-visible {
+  outline: 2px solid var(--mint);
+}
+.wide {
+  grid-column: 1/-1;
+}
+.actions {
+  border: 0;
+  border-top: 1px solid var(--edge);
+  padding: 18px 0 0;
+  justify-content: flex-end;
+  gap: 25px;
+}
+.receipt strong {
+  font-size: 22px;
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
+}
+.receipt p {
+  margin-top: 15px;
+}
+@media (max-width: 1100px) {
+  .heading {
+    flex-wrap: wrap;
+  }
+  .heading > div {
+    width: 100%;
+  }
+  .start {
+    margin-left: 0;
+  }
+  .start + .auto {
+    margin-left: auto;
+  }
+}
+@media (max-width: 560px) {
+  .registration fieldset {
+    grid-template-columns: 1fr;
+  }
+  .registration form,
+  .form-head,
+  .receipt {
+    padding: 15px;
+  }
+  .heading {
+    gap: 7px;
+  }
+  .start {
+    padding: 9px;
+  }
+  .start + .auto {
+    margin: 0;
+  }
+  .heading .refresh {
+    font-size: 13px;
+  }
+}
