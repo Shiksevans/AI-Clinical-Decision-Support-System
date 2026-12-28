@@ -1,3 +1,4 @@
+import WardPanel from "./WardPanel";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import type { Person } from "./PatientProfile";
 
@@ -359,7 +360,7 @@ export default function Actions({
     <div className="patient-tools">
       {!mode || Object.hasOwn(tabs, mode) ? (
         <>
-          <div className="tool-row">
+          <div className="tool-row"><WardPanel p={p}/>
             {(p.is_active
               ? ["Edit patient", "Record observation", "Deactivate"]
               : ["Reactivate"]
