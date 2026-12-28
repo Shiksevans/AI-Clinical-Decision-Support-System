@@ -1,3 +1,5 @@
+"""WardLight AI database model registration."""
+
 from app.models.patient import Patient
 
 from app.models.observation import ClinicalObservation
@@ -8,6 +10,8 @@ from app.models.news2 import NEWS2Assessment
 
 from app.models.guideline import ClinicalGuideline
 
+from app.models.ai_assessment import AIAssessment
+
 
 __all__ = [
     "Patient",
@@ -15,4 +19,5 @@ __all__ = [
     "ClinicalAlert",
     "NEWS2Assessment",
     "ClinicalGuideline",
+    "AIAssessment",
 ]
