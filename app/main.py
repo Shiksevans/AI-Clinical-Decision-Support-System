@@ -1,3 +1,4 @@
+from app.routers import ai_history
 """WardLight AI application entry point."""
 
 from fastapi import FastAPI, Request
@@ -143,3 +144,5 @@ def health() -> dict[str, str]:
     return {
         "status": "ok"
     }
+
+app.include_router(ai_history.router)
