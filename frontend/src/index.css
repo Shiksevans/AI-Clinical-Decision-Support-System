@@ -342,3 +342,291 @@ footer {
     font-size: 16px;
   }
 }
+.shell {
+  --panel: #0e1b2d;
+  --card: #111f33;
+  --ink: #edf4ff;
+  --soft: #c6d4e7;
+  --width: 223px;
+  color: var(--ink);
+  min-height: 100vh;
+}
+.light {
+  color-scheme: light;
+  --panel: white;
+  --card: white;
+  --ink: #14263e;
+  --soft: #354962;
+  --muted: #52667f;
+  --edge: #dae3ed;
+  --mint: #007c71;
+  background: #f2f6fb;
+}
+.shell header,
+aside {
+  background: var(--panel);
+}
+aside {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--width);
+  border-right: 1px solid var(--edge);
+  display: flex;
+  flex-direction: column;
+  padding: 0 14px;
+  z-index: 10;
+  overflow: auto;
+}
+.workspace {
+  margin-left: var(--width);
+}
+.top,
+.logo {
+  height: 74px;
+  gap: 20px;
+  flex-wrap: nowrap;
+  padding: 0;
+}
+.logo {
+  padding-left: 10px;
+  gap: 15px;
+  flex-shrink: 0;
+}
+.logo span {
+  color: var(--ink);
+}
+.logo b,
+.profile p,
+.global {
+  color: var(--mint);
+}
+nav {
+  flex-direction: column;
+  gap: 6px;
+  align-items: stretch;
+  padding-top: 20px;
+}
+nav small {
+  font-size: 11px;
+  letter-spacing: 1.6px;
+  padding: 6px 14px;
+}
+nav button {
+  padding: 13px 15px;
+  font-size: 15px;
+  gap: 13px;
+  border: 0;
+  border-radius: 10px;
+}
+nav button[aria-pressed="true"],
+nav button:hover {
+  background: color-mix(in srgb, var(--mint) 12%, transparent);
+}
+nav b,
+.notify b {
+  background: #fa808d;
+  color: #251423;
+  padding: 1px 6px;
+  border-radius: 10px;
+  font-size: 11px;
+  margin-left: auto;
+}
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border-top: 1px solid var(--edge);
+  padding: 22px 5px;
+  margin-top: auto;
+  font-size: 14px;
+  font-weight: 600;
+}
+.profile p {
+  font-weight: 400;
+  font-size: 12px;
+}
+.profile > b {
+  background: #17404a;
+  color: #7de8dc;
+  padding: 9px 10px;
+  border-radius: 50%;
+}
+.notify {
+  position: relative;
+  margin-right: 9px;
+}
+.notify b {
+  position: absolute;
+  right: -10px;
+  top: -9px;
+}
+.global {
+  margin-right: auto;
+  width: min(410px, 48%);
+  color: var(--muted);
+  min-width: 0;
+}
+.global input {
+  width: 100%;
+  min-width: 0;
+  color: var(--ink);
+}
+article,
+section,
+.ring div {
+  background: var(--card);
+}
+.metric,
+.legend span {
+  color: var(--soft);
+}
+.refresh,
+select,
+label {
+  border-color: var(--edge);
+  background: var(--card);
+}
+.auto {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--muted);
+}
+.auto span {
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.bar {
+  display: block;
+  min-width: 0;
+}
+.bar:hover i,
+.bar[aria-pressed="true"] i {
+  background: #a688ef;
+}
+.light summary {
+  color: #245cb0;
+}
+.light .plot {
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 36px,
+    var(--edge) 36px 37px
+  );
+}
+.light [role="alert"] {
+  color: #96360a;
+}
+.light .demo {
+  background: #fff1d1;
+  color: #80420a;
+}
+.light article:nth-child(1) {
+  --accent: #2364b9;
+}
+.light article:nth-child(3) {
+  --accent: #b03859;
+}
+.light article:nth-child(4) {
+  --accent: #7442b9;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.menu,
+.veil {
+  display: none;
+}
+@media (min-width: 961px) {
+  .compact {
+    --width: 76px;
+  }
+  .compact aside span,
+  .compact nav small,
+  .compact nav b,
+  .compact .profile div {
+    display: none;
+  }
+  .compact .logo {
+    padding-left: 7px;
+  }
+  .compact nav button {
+    justify-content: center;
+    padding: 15px 0;
+  }
+}
+@media (max-width: 960px) {
+  .workspace {
+    margin: 0;
+  }
+  aside,
+  .desktop {
+    display: none;
+  }
+  .menu,
+  .mobile aside {
+    display: flex;
+  }
+  .mobile .veil {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: #030b19a8;
+    z-index: 9;
+  }
+  nav {
+    order: 0;
+    justify-content: start;
+  }
+  .top {
+    gap: 14px;
+    height: 65px;
+  }
+}
+@media (max-width: 650px) {
+  .demo {
+    display: none;
+  }
+  .global {
+    flex: 1;
+    padding: 9px;
+    font-size: 13px;
+  }
+  .heading {
+    flex-wrap: wrap;
+  }
+  .auto {
+    order: 4;
+    margin: 0;
+  }
+  .heading > div {
+    flex: 1;
+    min-width: 170px;
+  }
+  .heading p {
+    max-width: 190px;
+  }
+  .bar small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 650px) {
+  .heading:before {
+    content: "Simulation only";
+    width: 100%;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .heading > div {
+    width: 100%;
+    flex: auto;
+  }
+  .heading p {
+    max-width: none;
+  }
+  .heading .auto {
+    margin-left: auto;
+  }
+}

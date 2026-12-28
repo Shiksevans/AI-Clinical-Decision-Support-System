@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import {
+  Menu,
+  PanelLeft,
+  Moon,
+  Sun,
   Activity,
   Users,
   Bell,
@@ -43,8 +47,8 @@ type Row = {
 };
 type Status = { database: string; ai: string };
 type Data = { summary: Summary; rows: Row[]; status: Status | null };
-const tabs = ["Overview", "Activity", "System"];
-const icons = [LayoutDashboard, List, Server];
+const tabs = ["Overview", "Observations", "System", "Patients", "Alerts"];
+const icons = [LayoutDashboard, List, Server, Users, Bell];
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 const date = (s: string) =>
   new Date(s).toLocaleString("en-GB", {
@@ -63,6 +67,7 @@ async function get<T>(path: string, signal: AbortSignal): Promise<T> {
 }
 
 function Overview({ s }: { s: Summary }) {
+  const [selected, select] = useState<number | null>(null);
   const severity = Object.entries(s.alerts.open_by_severity);
   const open = sum(severity.map(([, n]) => n));
   const scores = s.news2_by_score;
@@ -122,10 +127,26 @@ function Overview({ s }: { s: Summary }) {
             <ChartColumn />
             NEWS2 score distribution
           </h2>
-          <p>{sum(bins)} saved assessments · All versions</p>
+          <p aria-live="polite">
+            {selected === null
+              ? sum(bins) + " saved assessments · All versions"
+              : "Score " +
+                (selected === 10 ? "10+" : selected) +
+                " · " +
+                bins[selected] +
+                " assessments"}
+          </p>
           <div className="plot">
             {bins.map((n, i) => (
-              <div key={i} className="bar">
+              <button
+                key={i}
+                className="bar"
+                aria-label={
+                  "Score " + (i === 10 ? "10+" : i) + ", " + n + " assessments"
+                }
+                aria-pressed={selected === i}
+                onClick={() => select(selected === i ? null : i)}
+              >
                 <b>{n || ""}</b>
                 <i
                   style={{
@@ -133,7 +154,7 @@ function Overview({ s }: { s: Summary }) {
                   }}
                 />
                 <small>{i === 10 ? "10+" : i}</small>
-              </div>
+              </button>
             ))}
           </div>
         </section>
@@ -294,6 +315,100 @@ function Feed({
   );
 }
 
+type Patient = {
+  id: string;
+  full_name: string;
+  age: number;
+  medical_record_number: string;
+  is_active: boolean;
+};
+type Page = { patients: Patient[]; total: number; has_next: boolean };
+
+function Directory({ query, refresh }: { query: string; refresh: number }) {
+  const [page, setPage] = useState(1);
+  const [result, setResult] = useState<{ key: string; data: Page | null }>();
+  const key = query + "|" + page + "|" + refresh;
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const id = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ page: String(page), limit: "10" });
+        if (query.trim()) params.set("search", query.trim());
+        const res = await fetch("/api/patients/?" + params, {
+          signal: ctrl.signal,
+        });
+        if (!res.ok) throw Error();
+        const data: Page = await res.json();
+        if (!Array.isArray(data.patients)) throw Error();
+        if (!ctrl.signal.aborted) setResult({ key, data });
+      } catch {
+        if (!ctrl.signal.aborted) setResult({ key, data: null });
+      }
+    }, 250);
+    return () => {
+      clearTimeout(id);
+      ctrl.abort();
+    };
+  }, [page, query, key]);
+  if (result?.key !== key) return <section>Searching patients…</section>;
+  const data = result.data;
+  if (!data)
+    return (
+      <section role="alert">
+        Patient directory unavailable. Check FastAPI and refresh.
+      </section>
+    );
+  return (
+    <section>
+      <h2>
+        <Users />
+        Patient directory
+      </h2>
+      <p>
+        {data.total} results · Page {page}
+      </p>
+      <div className="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Patient</th>
+              <th>Medical record</th>
+              <th>Age</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.patients.map((p) => (
+              <tr key={p.id}>
+                <td>
+                  <details>
+                    <summary>{p.full_name}</summary>
+                    {p.id}
+                  </details>
+                </td>
+                <td>{p.medical_record_number}</td>
+                <td>{p.age}</td>
+                <td>{p.is_active ? "Active" : "Inactive"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!data.patients.length && (
+        <p>No matches. Try a surname or medical record number.</p>
+      )}
+      <div className="flex gap-4 mt-5">
+        <button disabled={page === 1} onClick={() => setPage(page - 1)}>
+          Previous
+        </button>
+        <button disabled={!data.has_next} onClick={() => setPage(page + 1)}>
+          Next
+        </button>
+      </div>
+    </section>
+  );
+}
+
 export default function App() {
   const [tab, setTab] = useState(0);
   const [data, setData] = useState<Data | null>(null);
@@ -326,96 +441,241 @@ export default function App() {
       controller.abort();
     };
   }, [refresh]);
+  const [light, setLight] = useState(
+    () => localStorage.getItem("wl-theme") === "light",
+  );
+  const [compact, setCompact] = useState(false);
+  const [mobile, setMobile] = useState(false);
+  const [query, setQuery] = useState("");
+  const [auto, setAuto] = useState(true);
+  useEffect(() => {
+    if (!auto) return;
+    const timer = setInterval(() => {
+      if (!document.hidden) setRefresh((n) => n + 1);
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [auto]);
+  const count = data
+    ? sum(Object.values(data.summary.alerts.open_by_severity))
+    : null;
+  function go(i: number) {
+    setTab(i);
+    setMobile(false);
+    if (i !== 3) setQuery("");
+  }
   return (
-    <>
-      <header>
-        <div className="wrap top">
-          <div className="logo">
-            <HeartPulse size={31} />
-            WardLight <span>AI</span>
-          </div>
-          <nav>
-            {tabs.map((name, i) => {
-              const Icon = icons[i];
-              return (
-                <button
-                  key={name}
-                  aria-pressed={tab === i}
-                  onClick={() => setTab(i)}
-                >
-                  <Icon size={17} />
-                  {name}
-                </button>
-              );
-            })}
-          </nav>
-          <small className="demo">Simulation only</small>
+    <div
+      className={
+        "shell " +
+        (light ? "light " : "") +
+        (compact ? "compact " : "") +
+        (mobile ? "mobile" : "")
+      }
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setMobile(false);
+      }}
+    >
+      {mobile && (
+        <button
+          className="veil"
+          aria-label="Close navigation"
+          onClick={() => setMobile(false)}
+        />
+      )}
+      <aside>
+        <div className="logo">
+          <HeartPulse size={32} />
+          <span>
+            WardLight <b>AI</b>
+          </span>
         </div>
-      </header>
-      <main className="wrap">
-        <div className="heading">
+        <nav>
+          <small>WORKSPACE</small>
+          {[0, 3, 1, 4, 2].map((i) => {
+            const Icon = icons[i];
+            return (
+              <button
+                key={i}
+                title={tabs[i]}
+                aria-label={tabs[i]}
+                aria-pressed={tab === i}
+                onClick={() => go(i)}
+              >
+                <Icon size={19} />
+                <span>{tabs[i]}</span>
+                {i === 4 && count !== null && <b>{count}</b>}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="profile">
+          <b>ES</b>
           <div>
-            <h1>
-              {["Ward overview", "Observation activity", "System status"][tab]}
-            </h1>
-            <p>
-              {data
-                ? "Snapshot · " +
-                  date(data.summary.generated_at) +
-                  " · Local time"
-                : "Synthetic data only"}
-            </p>
+            Evans Shikutwa<p>Demo profile</p>
           </div>
-          <button
-            className="refresh"
-            disabled={state === "loading"}
-            onClick={() => {
-              setState("loading");
-              setRefresh((n) => n + 1);
-            }}
-          >
-            <RefreshCw size={16} />
-            {state === "loading" ? "Loading" : "Refresh"}
-          </button>
         </div>
-        {state === "error" && (
-          <section role="alert">
-            {data
-              ? "Refresh failed. Showing the previous snapshot."
-              : "Dashboard unavailable. Start FastAPI on port 8000 and refresh."}
-          </section>
-        )}
-        {data && (
-          <>
-            {tab === 0 && <Overview s={data.summary} />}
-            {tab !== 2 ? (
-              <Feed rows={data.rows} all={tab === 1} expand={() => setTab(1)} />
-            ) : (
-              <section>
-                <h2>
-                  <Server />
-                  Dependencies and records
-                </h2>
-                {Object.entries({
-                  Database: data.status?.database ?? "Unknown",
-                  "AI model": data.status?.ai ?? "Unknown",
-                  "Guideline records": data.summary.guideline_records,
-                  "All observations": data.summary.observations_total,
-                  ...data.summary.alerts.by_status,
-                }).map(([k, v]) => (
+      </aside>
+      <div className="workspace">
+        <header>
+          <div className="wrap top">
+            <button
+              className="desktop"
+              aria-label="Toggle sidebar"
+              onClick={() => setCompact(!compact)}
+            >
+              <PanelLeft size={20} />
+            </button>
+            <button
+              className="menu"
+              aria-label="Menu"
+              onClick={() => setMobile(true)}
+            >
+              <Menu size={20} />
+            </button>
+            <label className="global">
+              <Search size={18} />
+              <input
+                aria-label="Search patients"
+                value={query}
+                placeholder="Search patients by name or MRN"
+                onFocus={() => go(3)}
+                onChange={(e) => {
+                  go(3);
+                  setQuery(e.target.value);
+                }}
+              />
+            </label>
+            <small className="demo">Simulation only</small>
+            <button
+              aria-label="Toggle theme"
+              onClick={() => {
+                localStorage.setItem("wl-theme", light ? "dark" : "light");
+                setLight(!light);
+              }}
+            >
+              {light ? <Moon size={20} /> : <Sun size={20} />}
+            </button>
+            <button
+              className="notify"
+              aria-label="View open alerts"
+              onClick={() => go(4)}
+            >
+              <Bell size={21} />
+              {count !== null && <b>{count}</b>}
+            </button>
+          </div>
+        </header>
+        <main className="wrap">
+          <div className="heading">
+            <div>
+              <h1>
+                {
+                  [
+                    "Ward overview",
+                    "Observation activity",
+                    "System status",
+                    "Patients",
+                    "Alert centre",
+                  ][tab]
+                }
+              </h1>
+              <p>
+                {data
+                  ? "Snapshot · " +
+                    date(data.summary.generated_at) +
+                    " · Local time"
+                  : "Synthetic data only"}
+              </p>
+            </div>
+            <button
+              className="auto"
+              aria-pressed={auto}
+              onClick={() => setAuto(!auto)}
+            >
+              <span /> {auto ? "Auto · 60s" : "Auto off"}
+            </button>
+            <button
+              className="refresh"
+              disabled={state === "loading"}
+              onClick={() => {
+                setState("loading");
+                setRefresh((n) => n + 1);
+              }}
+            >
+              <RefreshCw size={16} />
+              {state === "loading" ? "Loading" : "Refresh"}
+            </button>
+          </div>
+          {state === "error" && (
+            <section role="alert">
+              {data
+                ? "Refresh failed. Showing the previous snapshot."
+                : "Dashboard unavailable. Start FastAPI on port 8000 and refresh."}
+            </section>
+          )}
+          {tab === 3 && (
+            <Directory key={query} query={query} refresh={refresh} />
+          )}
+          {data && tab === 4 && (
+            <section>
+              <h2>
+                <Bell />
+                {count} open alerts
+              </h2>
+              <p>Open alerts by severity</p>
+              {Object.entries(data.summary.alerts.open_by_severity).map(
+                ([k, v]) => (
                   <div className="line" key={k}>
                     {k}
                     <b>{v}</b>
                   </div>
-                ))}
-              </section>
-            )}
-          </>
-        )}
-        <footer>
-          WardLight AI · Synthetic observations only · Not for clinical use
-        </footer>
-      </main>
-    </>
+                ),
+              )}
+              <h2 className="mt-6">All alert statuses</h2>
+              {Object.entries(data.summary.alerts.by_status).map(([k, v]) => (
+                <div className="line" key={k}>
+                  {k}
+                  <b>{v}</b>
+                </div>
+              ))}
+            </section>
+          )}
+          {data && tab < 3 && (
+            <>
+              {tab === 0 && <Overview s={data.summary} />}
+              {tab !== 2 ? (
+                <Feed
+                  rows={data.rows}
+                  all={tab === 1}
+                  expand={() => setTab(1)}
+                />
+              ) : (
+                <section>
+                  <h2>
+                    <Server />
+                    Dependencies and records
+                  </h2>
+                  {Object.entries({
+                    Database: data.status?.database ?? "Unknown",
+                    "AI model": data.status?.ai ?? "Unknown",
+                    "Guideline records": data.summary.guideline_records,
+                    "All observations": data.summary.observations_total,
+                    ...data.summary.alerts.by_status,
+                  }).map(([k, v]) => (
+                    <div className="line" key={k}>
+                      {k}
+                      <b>{v}</b>
+                    </div>
+                  ))}
+                </section>
+              )}
+            </>
+          )}
+          <footer>
+            WardLight AI · Synthetic observations only · Not for clinical use
+          </footer>
+        </main>
+      </div>
+    </div>
   );
 }
