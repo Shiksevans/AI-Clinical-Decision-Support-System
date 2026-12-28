@@ -74,6 +74,8 @@ class ObservationCreate(BaseModel):
         strict=True,
     )
 
+    calculate_ai: bool = Field(default=False, strict=True)
+
     calculate_news2: bool = Field(
         default=False,
         strict=True,
@@ -124,6 +126,9 @@ class ObservationCreate(BaseModel):
                 "than diastolic pressure."
             )
 
+        if self.calculate_ai and not self.eligible_adult_demo:
+            raise ValueError("AI requires explicit synthetic adult eligibility.")
+
         if self.calculate_news2:
 
             if not self.eligible_adult_demo:
@@ -161,6 +166,16 @@ class ObservationCreate(BaseModel):
         return self
 
 
+class GeneratedAI(BaseModel):
+    model_config = ConfigDict(from_attributes=True, allow_inf_nan=False)
+    id: UUID
+    model_version: str
+    anomaly_score: float
+    threshold: float
+    flagged: bool
+    simulation_only: Literal[True]
+
+
 class ObservationResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
@@ -184,6 +199,8 @@ class ObservationResponse(BaseModel):
 
     recorded_at: datetime
     created_at: datetime
+    # Only populated by the creation request. Use AI history for later reads.
+    generated_ai_assessment: GeneratedAI | None = None
 
 
 class ObservationListResponse(BaseModel):

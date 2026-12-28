@@ -1,4 +1,6 @@
+from functools import lru_cache
 from math import ceil
+from fastapi import HTTPException
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -9,7 +11,11 @@ from app.models import (
     Patient,
 )
 
-from app.schemas.observation import ObservationCreate
+from app.schemas.observation import ObservationCreate, GeneratedAI
+from app.ml.runtime import ModelUnavailable, load_resources
+from app.ml.train import DATA
+from app.services.ai_assessment import assess_observation
+
 
 from app.services.alert_engine import (
     generate_observation_alerts,
@@ -18,6 +24,11 @@ from app.services.alert_engine import (
 from app.services.news2_assessment import (
     create_news2_assessment,
 )
+
+
+@lru_cache(maxsize=1)
+def observation_resources():
+    return load_resources(DATA)
 
 
 class ObservationPatientNotFoundError(Exception):
@@ -89,6 +100,7 @@ def create_observation(
         evaluation_fields = {
             "eligible_adult_demo",
             "calculate_news2",
+            "calculate_ai",
             "pregnant",
             "oxygen_scale",
             "scale2_confirmed",
@@ -127,6 +139,17 @@ def create_observation(
                     observation_data.scale2_confirmed
                 ),
             )
+
+        if observation_data.calculate_ai:
+            try:
+                bundle, reference = observation_resources()
+            except ModelUnavailable as exc:
+                raise HTTPException(503, "AI unavailable. Observation was not saved.") from exc
+
+            assessment = assess_observation(db, observation.id, bundle, reference)
+            if assessment is None:
+                raise RuntimeError("New observation could not be assessed.")
+            observation.generated_ai_assessment = GeneratedAI.model_validate(assessment)
 
         # Save observations, alerts and assessments together.
         db.commit()
