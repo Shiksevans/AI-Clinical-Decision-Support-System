@@ -31,6 +31,9 @@ class WardApiTests(unittest.TestCase):
             sa.Column("is_active", sa.Boolean),
         )
         catalog, panels, readings = define(md)
+        self.legacy_engine = engine
+        self.legacy_panels = panels
+        self.legacy_readings = readings
         md.create_all(engine)
         self.pid = uuid4()
         self.other = uuid4()
@@ -154,20 +157,70 @@ class WardApiTests(unittest.TestCase):
         )
 
     def test_subjects(self):
-        self.post(
-            *[
-                dict(
-                    code="fetal_heart_rate",
-                    unit="/min",
-                    number_value=n,
-                    subject_ref=ref,
+        # Legacy observations remain readable.
+        # New generic fetal submissions are prohibited.
+        from datetime import datetime, timezone
+
+        panel_id = uuid4()
+
+        with self.legacy_engine.begin() as db:
+
+            db.execute(
+                self.legacy_panels.insert().values(
+                    id=panel_id,
+                    patient_id=self.pid,
+                    observed_at=datetime.now(timezone.utc),
+                    recorded_by="Historical fixture",
+                    setting="Maternity",
+                    simulation_only=True,
+                    context={},
                 )
-                for ref, n in [("A", 120), ("B", 130)]
-            ]
-        )
+            )
+
+            for ref, value in [("A", 120), ("B", 130)]:
+
+                db.execute(
+                    self.legacy_readings.insert().values(
+                        id=uuid4(),
+                        panel_id=panel_id,
+                        code="fetal_heart_rate",
+                        revision=1,
+                        kind="number",
+                        unit="/min",
+                        number_value=value,
+                        subject_ref=ref,
+                    )
+                )
+
         path = self.url + "/readings/fetal_heart_rate/trends"
+
         self.assertEqual(self.get(path)["total"], 0)
-        self.assertEqual(self.get(path + "?subject_ref=B")["total"], 1)
+
+        self.assertEqual(
+            self.get(path + "?subject_ref=A")["total"],
+            1,
+        )
+
+        self.assertEqual(
+            self.get(path + "?subject_ref=B")["total"],
+            1,
+        )
+
+        response = self.post(
+            dict(
+                code="fetal_heart_rate",
+                unit="/min",
+                number_value=140,
+                subject_ref="A",
+            )
+        )
+
+        self.assertEqual(response.status_code, 422)
+
+        self.assertEqual(
+            self.get(path + "?subject_ref=A")["total"],
+            1,
+        )
 
     def test_pagination(self):
         self.post(self.r)

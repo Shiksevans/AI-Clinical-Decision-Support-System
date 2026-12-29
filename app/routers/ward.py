@@ -17,12 +17,10 @@ from sqlalchemy import select, func, or_
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from app.database import get_db
-from app.models.maternity_catalog import MATERNITY_DEFINITIONS
+from app.models.maternity_catalog import MATERNITY_CODES
 
 
-DEDICATED_MATERNITY_CODES = frozenset(
-    item["code"] for item in MATERNITY_DEFINITIONS
-)
+DEDICATED_MATERNITY_CODES = frozenset(MATERNITY_CODES)
 
 
 def catalogue_fields(row):

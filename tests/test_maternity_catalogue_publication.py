@@ -84,7 +84,8 @@ class MaternityPublicationTests(unittest.TestCase):
 
         self.lookup = {
             row["code"]: row
-            for row in MATERNITY_DEFINITIONS
+            for row in CATALOG
+            if row["code"] in DEDICATED_MATERNITY_CODES
         }
 
     def post(self, *rows, setting="Maternity"):
@@ -143,7 +144,7 @@ class MaternityPublicationTests(unittest.TestCase):
         self.assertEqual(len(identities), len(CATALOG))
 
     def test_03_dedicated_count(self):
-        self.assertEqual(len(DEDICATED_MATERNITY_CODES), 40)
+        self.assertEqual(len(DEDICATED_MATERNITY_CODES), 54)
 
     def test_04_published_definitions_match(self):
         published = {
@@ -203,7 +204,7 @@ class MaternityPublicationTests(unittest.TestCase):
         for row in data["items"]:
             self.assertFalse(row["ward_recordable"])
 
-    def test_10_all_forty_rejected(self):
+    def test_10_all_dedicated_codes_rejected(self):
         for code in sorted(DEDICATED_MATERNITY_CODES):
             with self.subTest(code=code):
                 response = self.post(self.row(code))
