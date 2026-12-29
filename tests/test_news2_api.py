@@ -90,6 +90,8 @@ class NEWS2APITests(unittest.TestCase):
             "supplemental_oxygen": False,
             "consciousness": "A",
             "eligible_adult_demo": True,
+            "setting": "General ward",
+            "postpartum": False,
             "calculate_news2": True,
             "pregnant": False,
             "oxygen_scale": 1,

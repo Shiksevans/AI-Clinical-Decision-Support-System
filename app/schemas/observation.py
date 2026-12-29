@@ -69,6 +69,17 @@ class ObservationCreate(BaseModel):
         default_factory=lambda: datetime.now(timezone.utc)
     )
 
+    postpartum: bool | None = Field(
+        default=None,
+        strict=True,
+    )
+
+    setting: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=100,
+    )
+
     eligible_adult_demo: bool = Field(
         default=False,
         strict=True,
@@ -200,6 +211,8 @@ class ObservationResponse(BaseModel):
     recorded_at: datetime
     created_at: datetime
     # Only populated by the creation request. Use AI history for later reads.
+    scoring_at_creation: dict | None = None
+
     generated_ai_assessment: GeneratedAI | None = None
 
 

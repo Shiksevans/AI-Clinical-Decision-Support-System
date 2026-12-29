@@ -1,4 +1,14 @@
 from functools import lru_cache
+
+from app.services.assessment_context import (
+    create_assessment_context,
+    AssessmentContextError,
+)
+
+from app.services.eligibility import (
+    AssessmentContext,
+    evaluate_eligibility,
+)
 from math import ceil
 from fastapi import HTTPException
 from uuid import UUID
@@ -24,6 +34,12 @@ from app.services.alert_engine import (
 from app.services.news2_assessment import (
     create_news2_assessment,
 )
+
+
+# Synthetic model versions require explicit approval.
+# Empty until model population applicability is established.
+
+APPROVED_AI_VERSIONS: frozenset[str] = frozenset()
 
 
 @lru_cache(maxsize=1)
@@ -98,6 +114,8 @@ def create_observation(
 
         # Exclude evaluation settings from observation data.
         evaluation_fields = {
+            "postpartum",
+            "setting",
             "eligible_adult_demo",
             "calculate_news2",
             "calculate_ai",
@@ -116,8 +134,136 @@ def create_observation(
         db.add(observation)
         db.flush()
 
+        # Evaluate population at the recording date.
+
+        req = observation_data
+
+        day = observation.recorded_at.date()
+
+        supported = (
+            None
+            if req.setting is None
+            else req.setting == "General ward"
+        )
+
+        options = dict(
+
+            eligible_adult_demo=(
+                req.eligible_adult_demo
+            ),
+
+            pregnant=req.pregnant,
+
+            postpartum=req.postpartum,
+
+            supported_setting=supported,
+
+            observation_date=day,
+
+        )
+
+        # Check population before loading any AI model.
+
+        candidate = evaluate_eligibility(
+
+            AssessmentContext(
+
+                date_of_birth=patient.date_of_birth,
+
+                patient_active=patient.is_active,
+
+                ai_model_population_confirmed=True,
+
+                **options,
+
+            )
+
+        )
+
+        if (
+            req.eligible_adult_demo
+            and candidate.age_years is not None
+            and candidate.age_years < 18
+        ):
+
+            raise HTTPException(
+
+                status_code=422,
+
+                detail=(
+                    "Remove adult eligibility to "
+                    "record this observation."
+                ),
+
+            )
+
+        model = None
+
+        if (
+            req.calculate_ai
+            and candidate.ai_assessment.eligible
+            and APPROVED_AI_VERSIONS
+        ):
+
+            try:
+
+                model = observation_resources()
+
+            except ModelUnavailable as exc:
+
+                raise HTTPException(
+
+                    status_code=503,
+
+                    detail=(
+                        "AI unavailable. "
+                        "Observation was not saved."
+                    ),
+
+                ) from exc
+
+        approved = (
+
+            model is not None
+
+            and model[0]["version"]
+            in APPROVED_AI_VERSIONS
+
+        )
+
+        # Save the assessment context in the same transaction.
+
+        try:
+
+            snapshot = create_assessment_context(
+
+                db,
+
+                observation=observation,
+
+                patient=patient,
+
+                setting=req.setting,
+
+                ai_model_population_confirmed=approved,
+
+                **options,
+
+            )
+
+        except AssessmentContextError as exc:
+
+            raise HTTPException(
+
+                status_code=422,
+
+                detail=str(exc),
+
+            ) from exc
+
+
         # Generate individual clinical alerts.
-        if observation_data.eligible_adult_demo:
+        if snapshot.adult_alerts_eligible:
 
             generate_observation_alerts(
                 db=db,
@@ -127,7 +273,7 @@ def create_observation(
             )
 
         # Calculate NEWS2 assessment.
-        if observation_data.calculate_news2:
+        if req.calculate_news2 and snapshot.news2_eligible:
 
             create_news2_assessment(
                 db=db,
@@ -140,16 +286,54 @@ def create_observation(
                 ),
             )
 
-        if observation_data.calculate_ai:
-            try:
-                bundle, reference = observation_resources()
-            except ModelUnavailable as exc:
-                raise HTTPException(503, "AI unavailable. Observation was not saved.") from exc
+        if req.calculate_ai and snapshot.ai_eligible:
+
+            if model is None:
+
+                raise RuntimeError(
+                    "Missing approved AI model."
+                )
+
+            bundle, reference = model
 
             assessment = assess_observation(db, observation.id, bundle, reference)
             if assessment is None:
                 raise RuntimeError("New observation could not be assessed.")
             observation.generated_ai_assessment = GeneratedAI.model_validate(assessment)
+
+        observation.scoring_at_creation = {
+
+            "context_id": str(snapshot.id),
+
+            "policy": snapshot.policy_version,
+
+            "population": snapshot.population,
+
+            "age_years": snapshot.age_years,
+
+            "calendar_days": snapshot.calendar_days,
+
+            "alerts_evaluated": (
+                snapshot.adult_alerts_eligible
+            ),
+
+            "news2_generated": (
+
+                req.calculate_news2
+                and snapshot.news2_eligible
+
+            ),
+
+            "ai_generated": (
+
+                req.calculate_ai
+                and snapshot.ai_eligible
+
+            ),
+
+            "exclusions": snapshot.exclusion_reasons,
+
+        }
 
         # Save observations, alerts and assessments together.
         db.commit()

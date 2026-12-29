@@ -97,6 +97,9 @@ class AlertIntegrationTests(unittest.TestCase):
             "supplemental_oxygen": False,
             "consciousness": "A",
             "eligible_adult_demo": True,
+            "setting": "General ward",
+            "postpartum": False,
+            "pregnant": False,
             "notes": "Synthetic integration test",
         }
 

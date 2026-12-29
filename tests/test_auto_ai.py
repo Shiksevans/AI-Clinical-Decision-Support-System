@@ -63,19 +63,163 @@ class AutoAITests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             self.record(calculate_ai="true", eligible_adult_demo=True)
 
+    def test_snapshot_default(self):
+
+        row = self.record()
+
+        self.assertFalse(
+            row.scoring_at_creation["alerts_evaluated"]
+        )
+
+        self.assertTrue(
+            row.scoring_at_creation["exclusions"]["news2"]
+        )
+
+    def test_child_documentation(self):
+
+        patient = self.db.get(Patient, self.pid)
+
+        patient.date_of_birth = date(
+            date.today().year - 5,
+            1,
+            1,
+        )
+
+        row = self.record()
+
+        self.assertIn(
+            "OUTSIDE_ADULT_DEMO_AGE",
+            row.scoring_at_creation[
+                "exclusions"
+            ]["ai_assessment"],
+        )
+
+        self.loader.assert_not_called()
+
+    def test_unknown_context(self):
+
+        row = self.record(
+            eligible_adult_demo=True,
+            calculate_ai=True,
+        )
+
+        self.assertFalse(
+            row.scoring_at_creation["ai_generated"]
+        )
+
+        self.loader.assert_not_called()
+
+    def test_postpartum_blocks_scoring(self):
+
+        row = self.record(
+
+            eligible_adult_demo=True,
+
+            pregnant=False,
+
+            postpartum=True,
+
+            setting="General ward",
+
+            calculate_news2=True,
+
+            oxygen_scale=1,
+
+            calculate_ai=True,
+
+        )
+
+        for key in (
+            "alerts_evaluated",
+            "news2_generated",
+            "ai_generated",
+        ):
+
+            self.assertFalse(
+                row.scoring_at_creation[key]
+            )
+
+        self.loader.assert_not_called()
+
+    def test_unsupported_setting(self):
+
+        row = self.record(
+
+            eligible_adult_demo=True,
+
+            pregnant=False,
+
+            postpartum=False,
+
+            setting="Neonatal",
+
+            calculate_ai=True,
+
+        )
+
+        self.assertFalse(
+            row.scoring_at_creation["alerts_evaluated"]
+        )
+
+        self.loader.assert_not_called()
+
+    @patch.object(
+        service,
+        "APPROVED_AI_VERSIONS",
+        frozenset({"other"}),
+    )
+    def test_version_mismatch(self):
+
+        row = self.record(
+
+            eligible_adult_demo=True,
+
+            pregnant=False,
+
+            postpartum=False,
+
+            setting="General ward",
+
+            calculate_ai=True,
+
+        )
+
+        self.loader.assert_called_once()
+
+        self.assertFalse(
+            row.scoring_at_creation["ai_generated"]
+        )
+
+    @patch.object(
+        service,
+        "APPROVED_AI_VERSIONS",
+        frozenset({"1.1.0"}),
+    )
     def test_combined_response(self):
         row = self.record(calculate_ai=True, eligible_adult_demo=True,
-                          calculate_news2=True, pregnant=False, oxygen_scale=1)
+                          calculate_news2=True, pregnant=False, oxygen_scale=1,
+                          postpartum=False, setting="General ward")
         summary = ObservationResponse.model_validate(row).generated_ai_assessment
         saved = self.db.get(AIAssessment, summary.id)
         self.assertEqual(saved.observation_id, row.id)
         self.assertEqual(saved.flagged, summary.flagged)
         self.assertEqual(len(saved.feature_effects), 6)
 
+    @patch.object(
+        service,
+        "APPROVED_AI_VERSIONS",
+        frozenset({"1.1.0"}),
+    )
     def test_unavailable_rolls_back(self):
         self.loader.side_effect = ModelUnavailable("missing")
         with self.assertRaises(HTTPException) as error:
-            self.record(calculate_ai=True, eligible_adult_demo=True)
+            self.record(
+                calculate_ai=True,
+                eligible_adult_demo=True,
+                pregnant=False,
+                postpartum=False,
+                setting="General ward",
+            )
         self.assertEqual(error.exception.status_code, 503)
         self.assertIsNone(self.db.scalar(select(ClinicalObservation).where(
             ClinicalObservation.patient_id == self.pid)))
