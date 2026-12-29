@@ -36,6 +36,65 @@ async function get(path:string){
 }
 
 
+const childGroups = {
+
+  "Vital signs":
+    "heart_rate respiratory_rate oxygen_saturation body_temperature systolic_bp diastolic_bp",
+
+  "Growth":
+    "weight height recumbent_length head_circumference mid_upper_arm_circumference waist_circumference body_mass_index",
+
+  "Respiratory":
+    "respiratory_effort breathing_pattern breath_sounds grunting retractions nasal_flaring apnoea airway_status peak_expiratory_flow",
+
+  "Cardiovascular":
+    "pulse_rate apical_pulse pulse_rhythm pulse_strength mean_arterial_pressure capillary_refill peripheral_perfusion cuff_size patient_position",
+
+  "Neurological":
+    "avpu consciousness seizure_activity left_pupil_response right_pupil_response paediatric_gcs_eye paediatric_gcs_verbal paediatric_gcs_motor",
+
+  "Pain assessment":
+    "pain_location pain_character pain_behavior pain_scale pain_numeric pain_faces pain_visual_analogue",
+
+  "FLACC components":
+    "flacc_face flacc_legs flacc_activity flacc_cry flacc_consolability",
+
+  "Feeding and nutrition":
+    "feeding_method feeding_tolerance oral_intake enteral_intake",
+
+  "Hydration and fluids":
+    "hydration oedema oral_intake enteral_intake iv_intake urine_output stool_output emesis drain_output fluid_balance",
+
+  "Oxygen support":
+    "supplemental_oxygen oxygen_device oxygen_flow fio2 oxygen_saturation",
+
+  "Skin and mobility":
+    "skin_colour skin_integrity wound_appearance mobility"
+
+};
+
+const childNotes = {
+
+  caregiver_role:
+    "Guardian or caregiver relationship",
+
+  caregiver_report:
+    "Caregiver observations",
+
+  development:
+    "Developmental observations",
+
+  communication:
+    "Communication and support needs",
+
+  feeding_concerns:
+    "Feeding concerns",
+
+  mobility_support:
+    "Mobility and assistance needs"
+
+};
+
 const groups = {
 
   "Birth and growth":
@@ -85,11 +144,43 @@ function displayUnit(code: string, u: string) {
 }
 
 
+type WardProps = {
+  p: import("./PatientProfile").Person;
+  neonatal?: boolean;
+}
+
 export default function WardPanel({
   p,
   neonatal = false,
+}: WardProps){
+
+  return (
+    <>
+      <ObservationPanel
+        p={p}
+        neonatal={neonatal}
+      />
+
+      {!neonatal &&
+        Number.isInteger(p.age) &&
+        p.age >= 0 &&
+        p.age < 18 && (
+          <ObservationPanel
+            p={p}
+            childMode
+          />
+        )}
+    </>
+  )
+}
+
+function ObservationPanel({
+  p,
+  childMode = false,
+  neonatal = false,
 }: {
   p: import("./PatientProfile").Person;
+  childMode?: boolean;
   neonatal?: boolean;
 }){
   const dialog=useRef<HTMLDialogElement>(null)
@@ -107,9 +198,17 @@ export default function WardPanel({
   const [points,T]=useState<Row[]>([])
 
 
-const title = neonatal
-  ? "Neonatal observations"
-  : "Ward panels";
+const fixed = childMode
+  ? "Paediatrics"
+  : neonatal
+    ? "Neonatal"
+    : "";
+
+const title = childMode
+  ? "Paediatric observations"
+  : neonatal
+    ? "Neonatal observations"
+    : "Ward panels";
 
 const age = p.age_details?.chronological;
 
@@ -139,7 +238,7 @@ const base="patients/"+encodeURIComponent(p.id)
   async function history(){
     T([])
     H([])
-    const data=await get(base+"/panels?limit=20"+(neonatal?"&setting=Neonatal":""))
+    const data=await get(base+"/panels?limit=20"+(fixed ? "&setting="+encodeURIComponent(fixed) : ""))
     if(data.patient_id!==p.id) throw Error()
     H(data.panels)
   }
@@ -248,6 +347,22 @@ const base="patients/"+encodeURIComponent(p.id)
 
 const context: Record<string,string> = {};
 
+if (childMode) {
+
+  for (const key of Object.keys(childNotes)) {
+
+    const value = String(
+      f.get(key) ?? ""
+    ).trim();
+
+    if (value) {
+      context[key] = value;
+    }
+
+  }
+
+}
+
 if (neonatal) {
 
   for (const k of [
@@ -267,7 +382,7 @@ if (neonatal) {
 const body = {
   simulation_only:true,
   context,
-  setting:neonatal?"Neonatal":f.get("setting"),
+  setting:fixed || f.get("setting"),
 
                   recorded_by:f.get("by"),
                   observed_at:time
@@ -336,8 +451,8 @@ const body = {
                 Setting
                 <select
         name="setting"
-        defaultValue={neonatal?"Neonatal":"General ward"}
-        disabled={neonatal}
+        defaultValue={fixed || "General ward"}
+        disabled={!!fixed}
                   onChange={e=>{
                     C(defs.some(
                       d=>d.category===e.target.value
@@ -380,7 +495,7 @@ const body = {
               </label>
 
 
-{neonatal && (
+{fixed && (
   <>
     <div
       className="wide"
@@ -391,7 +506,82 @@ const body = {
       }}
     >
 
-      <h2>Neonatal chart</h2>
+      {childMode ? (
+        <>
+          <h2>Paediatric chart</h2>
+
+          <p>
+            {p.age === 0
+              ? "Under 1 year"
+              : p.age + " years"}
+          </p>
+
+          {p.age === 0 && age && (
+            <p>
+              {age.days == null
+                ? age.calendar_days + " calendar days"
+                : age.days + " completed days"}
+            </p>
+          )}
+
+          <p>
+            Fictional observations only.
+            No automatic paediatric scoring.
+          </p>
+
+          <details
+            style={{
+              marginTop:14,
+              marginBottom:16,
+            }}
+          >
+
+            <summary>
+              Development and caregiver information
+            </summary>
+
+            <div
+              style={{
+                display:"grid",
+                gap:12,
+                marginTop:14,
+              }}
+            >
+
+              {Object.entries(childNotes).map(
+                ([key,label]) => (
+
+                  <label key={key}>
+
+                    {label}
+
+                    <input
+                      name={key}
+                      maxLength={120}
+                      placeholder="Optional"
+                    />
+
+                  </label>
+
+                )
+              )}
+
+            </div>
+
+            <p>
+              These notes are saved alongside
+              at least one measurement.
+            </p>
+
+          </details>
+
+        </>
+
+      ) : (
+
+        <>
+
+          <h2>Neonatal chart</h2>
 
       <p>
         {age
@@ -426,6 +616,10 @@ const body = {
         ) : null
       )}
 
+              </>
+
+      )}
+
       <p>
         Choose a group to add blank fields.
         Remove any that do not apply.
@@ -433,7 +627,7 @@ const body = {
 
       <div className="tool-row">
 
-        {Object.entries(groups).map(
+        {Object.entries(childMode ? childGroups : groups).map(
           ([name,codes]) => (
 
             <button
@@ -489,7 +683,7 @@ const body = {
       </div>
     </div>
 
-    <details className="wide">
+    {neonatal && (<details className="wide">
 
       <summary>
         Delivery and multiple birth details
@@ -521,7 +715,7 @@ const body = {
         />
       </label>
 
-    </details>
+    </details>)}
   </>
 )}
 
