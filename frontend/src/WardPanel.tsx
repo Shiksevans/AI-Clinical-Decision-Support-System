@@ -1,3 +1,4 @@
+import Fluids from "./Fluids"
 import Growth from "./Growth"
 
 import {useRef,useState} from "react"
@@ -162,6 +163,7 @@ export default function WardPanel({
         neonatal={neonatal}
       />
       {!neonatal && <Growth p={p}/>}
+      {!neonatal && <Fluids p={p}/>}
 
       {!neonatal &&
         Number.isInteger(p.age) &&
