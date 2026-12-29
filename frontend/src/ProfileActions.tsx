@@ -1,3 +1,4 @@
+import Maternity from "./Maternity";
 import WardPanel from "./WardPanel";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import type { Person } from "./PatientProfile";
@@ -1206,6 +1207,7 @@ export default function Actions({
 
           <div className="tool-row wl-patient-actions">
             <WardPanel p={p}/>
+            <Maternity key={p.id} p={p}/>
 
 
 {p.age === 0 && (

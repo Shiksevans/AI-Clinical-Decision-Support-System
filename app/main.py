@@ -34,6 +34,9 @@ app.include_router(dashboard.router)
 from app.routers.ward import router as ward_observation_router
 app.include_router(ward_observation_router)
 
+from app.routers.maternity import router as maternity_router
+app.include_router(maternity_router)
+
 
 @app.exception_handler(AlertEligibilityError)
 async def handle_alert_eligibility(request: Request, error: AlertEligibilityError):

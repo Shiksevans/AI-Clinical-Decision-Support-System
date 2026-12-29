@@ -1140,3 +1140,231 @@ button:disabled {
     transition: none;
   }
 }
+
+
+
+/* WardLight maternity and obstetric history */
+
+.registration.wl-maternity {
+  width: min(800px, 96vw);
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+
+.wl-maternity-body {
+  padding: 22px;
+  overflow-wrap: anywhere;
+}
+
+.wl-maternity-body h3 {
+  margin: 24px 0 12px;
+  font-size: 18px;
+}
+
+.wl-maternity-body h4 {
+  margin: 20px 0 8px;
+}
+
+.wl-maternity-body p {
+  line-height: 1.6;
+  font-size: 14px;
+}
+
+.wl-maternity .wl-maternity-card {
+  display: block;
+  padding: 18px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  margin-bottom: 16px;
+  background: color-mix(
+    in srgb,
+    var(--mint) 3%,
+    transparent
+  );
+}
+
+.wl-maternity-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 15px;
+}
+
+.wl-maternity-heading > strong {
+  color: var(--mint);
+  font-size: 14px;
+}
+
+.wl-maternity-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 10px;
+}
+
+.wl-maternity-grid > div {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+
+.wl-maternity-grid small,
+.wl-maternity-age small {
+  display: block;
+  color: var(--muted);
+  margin-bottom: 7px;
+  font-size: 12px;
+}
+
+.wl-maternity-grid strong {
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wl-maternity-age {
+  padding: 16px;
+  margin-top: 12px;
+  border-left: 4px solid var(--mint);
+  border-radius: 10px;
+  background: color-mix(
+    in srgb,
+    var(--mint) 7%,
+    transparent
+  );
+}
+
+.wl-fetus-card {
+  padding: 14px;
+  border: 1px solid var(--edge);
+  border-left: 4px solid #9e94e9;
+  border-radius: 12px;
+  margin: 10px 0;
+  background: var(--panel);
+}
+
+.wl-fetus-card > strong {
+  font-size: 16px;
+}
+
+.wl-fetus-card p {
+  margin: 7px 0;
+}
+
+.wl-episode-details {
+  border-top: 1px solid var(--edge);
+  padding-top: 14px;
+  margin-top: 16px;
+}
+
+.wl-maternity summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+
+.wl-maternity fieldset {
+  padding: 15px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+}
+
+.wl-maternity textarea {
+  min-height: 85px;
+  resize: vertical;
+}
+
+.wl-maternity-message {
+  padding: 12px;
+  border-left: 4px solid #dca444;
+  border-radius: 8px;
+  background: color-mix(
+    in srgb,
+    #dca444 8%,
+    transparent
+  );
+}
+
+.wl-maternity .tool-row {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.wl-maternity button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+
+  .wl-maternity-body {
+    padding: 14px;
+  }
+
+  .registration.wl-maternity fieldset {
+    grid-template-columns: 1fr;
+    padding: 12px;
+  }
+
+  .wl-maternity .wl-maternity-card {
+    padding: 13px;
+  }
+
+  .wl-maternity .tool-row button {
+    flex: 1 1 140px;
+  }
+}
+
+
+/* WardLight maternity date safeguards */
+
+.wl-maternity .wl-date-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+}
+
+.wl-maternity .wl-date-field input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.wl-maternity .wl-date-preview {
+  display: block;
+  min-height: 19px;
+  color: #a8b9cf;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.wl-maternity .wl-date-selected {
+  color: #5eead4;
+  font-weight: 650;
+}
+
+.wl-maternity .wl-date-guidance {
+  grid-column: 1 / -1;
+  padding: 14px 16px;
+  border: 1px solid rgba(45, 212, 191, 0.28);
+  border-left: 4px solid #2dd4bf;
+  border-radius: 12px;
+  background: rgba(45, 212, 191, 0.055);
+}
+
+.wl-maternity .wl-date-guidance strong {
+  display: block;
+  color: #5eead4;
+  margin-bottom: 6px;
+}
+
+.wl-maternity .wl-date-guidance p {
+  margin: 4px 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #c1d2e5;
+}
