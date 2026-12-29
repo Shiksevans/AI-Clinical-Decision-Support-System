@@ -347,6 +347,101 @@ def create_observation(
         raise
 
 
+
+def attach_historical_assessments(
+    db: Session,
+    observations: list[ClinicalObservation],
+) -> None:
+    """Attach saved evidence without recalculating eligibility."""
+
+    from app.models import (
+        AssessmentContextRecord,
+        ClinicalAlert,
+        NEWS2Assessment,
+        AIAssessment,
+    )
+
+    if not observations:
+        return
+
+    observation_ids = [
+        observation.id
+        for observation in observations
+    ]
+
+    snapshots = db.scalars(
+        select(AssessmentContextRecord).where(
+            AssessmentContextRecord.observation_id.in_(
+                observation_ids
+            )
+        )
+    ).all()
+
+    contexts = {
+        snapshot.observation_id: snapshot
+        for snapshot in snapshots
+    }
+
+    if len(contexts) != len(snapshots):
+        raise RuntimeError(
+            "Duplicate assessment contexts detected."
+        )
+
+    news2_ids = set(
+        db.scalars(
+            select(
+                NEWS2Assessment.observation_id
+            ).where(
+                NEWS2Assessment.observation_id.in_(
+                    observation_ids
+                )
+            )
+        ).all()
+    )
+
+    ai_ids = set(
+        db.scalars(
+            select(
+                AIAssessment.observation_id
+            ).where(
+                AIAssessment.observation_id.in_(
+                    observation_ids
+                )
+            )
+        ).all()
+    )
+
+    alert_counts = dict(
+        db.execute(
+            select(
+                ClinicalAlert.observation_id,
+                func.count(),
+            )
+            .where(
+                ClinicalAlert.observation_id.in_(
+                    observation_ids
+                )
+            )
+            .group_by(
+                ClinicalAlert.observation_id
+            )
+        ).all()
+    )
+
+    for observation in observations:
+
+        oid = observation.id
+
+        observation.historical_assessment = {
+            "context": contexts.get(oid),
+            "news2_saved": oid in news2_ids,
+            "ai_saved": oid in ai_ids,
+            "saved_alert_count": alert_counts.get(
+                oid, 0
+            ),
+        }
+
+
 def get_observation_by_id(
     db: Session,
     observation_id: UUID,
@@ -362,6 +457,8 @@ def get_observation_by_id(
         raise ObservationNotFoundError(
             "Observation not found."
         )
+
+    attach_historical_assessments(db, [observation])
 
     return observation
 
@@ -406,6 +503,11 @@ def get_patient_observations(
 
     observations = db.scalars(statement).all()
 
+    attach_historical_assessments(
+        db,
+        list(observations),
+    )
+
     return {
         "patient_id": patient_id,
         "total": total,
@@ -446,6 +548,8 @@ def get_latest_observation(
         raise ObservationNotFoundError(
             "No observations recorded for this patient."
         )
+
+    attach_historical_assessments(db, [observation])
 
     return observation
 

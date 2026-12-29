@@ -597,3 +597,340 @@ class PopulationWorkflowTests(unittest.TestCase):
             ),
             0,
         )
+
+
+
+    def historical_record(self, data):
+
+        response = self.client.get(
+            "/observations/" + data["id"]
+        )
+
+        self.assertEqual(
+            response.status_code,
+            200,
+            response.text,
+        )
+
+        record = response.json()
+
+        self.assertEqual(
+            record["id"],
+            data["id"],
+        )
+
+        self.assertIsNotNone(
+            record["historical_assessment"]
+        )
+
+        return record["historical_assessment"]
+
+    def test_17_historical_adult_context(self):
+
+        data = self.submit()
+        history = self.historical_record(data)
+        context = history["context"]
+
+        self.assertEqual(
+            context["id"],
+            data["scoring_at_creation"]["context_id"],
+        )
+
+        self.assertEqual(
+            context["setting"],
+            "General ward",
+        )
+
+        self.assertTrue(context["news2_eligible"])
+        self.assertTrue(context["adult_alerts_eligible"])
+        self.assertTrue(history["news2_saved"])
+        self.assertFalse(history["ai_saved"])
+
+        self.assertGreater(
+            history["saved_alert_count"],
+            0,
+        )
+
+        self.assertTrue(context["simulation_only"])
+
+    def test_18_historical_neonatal_context(self):
+
+        self.patient.date_of_birth = date(
+            2026, 12, 20
+        )
+
+        self.db.commit()
+
+        data = self.submit(
+            eligible_adult_demo=False,
+            setting="Neonatal",
+            pregnant=None,
+            postpartum=None,
+            calculate_news2=False,
+            oxygen_scale=None,
+        )
+
+        history = self.historical_record(data)
+        context = history["context"]
+
+        self.assertEqual(context["age_years"], 0)
+        self.assertEqual(context["calendar_days"], 8)
+        self.assertFalse(context["news2_eligible"])
+        self.assertFalse(context["adult_alerts_eligible"])
+        self.assertFalse(history["news2_saved"])
+        self.assertFalse(history["ai_saved"])
+
+        self.assertEqual(
+            history["saved_alert_count"],
+            0,
+        )
+
+    def test_19_historical_pregnancy_context(self):
+
+        data = self.submit(
+            pregnant=True,
+            eligible_adult_demo=False,
+            calculate_news2=False,
+            oxygen_scale=None,
+        )
+
+        history = self.historical_record(data)
+        context = history["context"]
+
+        self.assertTrue(context["pregnant"])
+        self.assertFalse(context["news2_eligible"])
+
+        self.assertEqual(
+            context["exclusion_reasons"],
+            data["scoring_at_creation"]["exclusions"],
+        )
+
+    def test_20_historical_unknown_context(self):
+
+        data = self.submit(
+            pregnant=None,
+            postpartum=None,
+            eligible_adult_demo=False,
+            calculate_news2=False,
+            oxygen_scale=None,
+        )
+
+        history = self.historical_record(data)
+        context = history["context"]
+
+        self.assertIsNone(context["pregnant"])
+        self.assertIsNone(context["postpartum"])
+        self.assertFalse(context["news2_eligible"])
+        self.assertFalse(context["ai_eligible"])
+
+    def test_21_historical_latest_endpoint(self):
+
+        data = self.submit()
+
+        response = self.client.get(
+            self.url + "/latest"
+        )
+
+        self.assertEqual(
+            response.status_code,
+            200,
+            response.text,
+        )
+
+        record = response.json()
+
+        self.assertEqual(record["id"], data["id"])
+
+        self.assertEqual(
+            record["historical_assessment"],
+            self.historical_record(data),
+        )
+
+    def test_22_historical_paginated_endpoint(self):
+
+        data = self.submit()
+
+        response = self.client.get(
+            self.url,
+            params={"page": 1, "limit": 10},
+        )
+
+        self.assertEqual(
+            response.status_code,
+            200,
+            response.text,
+        )
+
+        rows = response.json()["observations"]
+
+        row = next(
+            item for item in rows
+            if item["id"] == data["id"]
+        )
+
+        self.assertEqual(
+            row["historical_assessment"],
+            self.historical_record(data),
+        )
+
+    def test_23_historical_unrequested_news2(self):
+
+        data = self.submit(
+            calculate_news2=False,
+            oxygen_scale=None,
+        )
+
+        history = self.historical_record(data)
+
+        self.assertTrue(
+            history["context"]["news2_eligible"]
+        )
+
+        self.assertFalse(history["news2_saved"])
+
+    def test_24_historical_policy_preserved(self):
+
+        data = self.submit()
+
+        history = self.historical_record(data)
+
+        self.assertEqual(
+            history["context"]["policy_version"],
+            data["scoring_at_creation"]["policy"],
+        )
+
+        self.assertEqual(
+            history["context"]["observation_id"],
+            data["id"],
+        )
+
+        self.assertTrue(
+            history["context"]["evaluated_at"]
+        )
+
+    def test_25_historical_legacy_observation(self):
+
+        from decimal import Decimal
+
+        legacy = ClinicalObservation(
+            patient_id=self.pid,
+            heart_rate=80,
+            respiratory_rate=18,
+            oxygen_saturation=98,
+            systolic_bp=120,
+            diastolic_bp=80,
+            temperature_c=Decimal("36.7"),
+            supplemental_oxygen=False,
+            consciousness="A",
+            recorded_at=datetime(
+                2026, 12, 27, 10, 0,
+                tzinfo=timezone.utc,
+            ),
+        )
+
+        self.db.add(legacy)
+        self.db.flush()
+
+        oid = str(legacy.id)
+
+        self.db.commit()
+
+        history = self.historical_record(
+            {"id": oid}
+        )
+
+        self.assertIsNone(history["context"])
+        self.assertFalse(history["news2_saved"])
+        self.assertFalse(history["ai_saved"])
+
+        self.assertEqual(
+            history["saved_alert_count"],
+            0,
+        )
+
+    def test_26_history_does_not_recalculate_age(self):
+
+        data = self.submit()
+
+        before = self.historical_record(data)
+
+        self.patient.date_of_birth = date(
+            1980, 1, 1
+        )
+
+        self.db.commit()
+
+        after = self.historical_record(data)
+
+        self.assertEqual(
+            before["context"],
+            after["context"],
+        )
+
+    def test_27_historical_multiple_observations(self):
+
+        first = self.submit()
+
+        second = self.submit(
+            calculate_news2=False,
+            oxygen_scale=None,
+            recorded_at=datetime(
+                2026, 12, 28, 11, 0,
+                tzinfo=timezone.utc,
+            ).isoformat(),
+        )
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(
+            response.status_code,
+            200,
+            response.text,
+        )
+
+        rows = {
+            row["id"]: row["historical_assessment"]
+            for row in response.json()["observations"]
+        }
+
+        self.assertTrue(
+            rows[first["id"]]["news2_saved"]
+        )
+
+        self.assertFalse(
+            rows[second["id"]]["news2_saved"]
+        )
+
+        self.assertNotEqual(
+            rows[first["id"]]["context"]["id"],
+            rows[second["id"]]["context"]["id"],
+        )
+
+    def test_28_history_read_does_not_create_records(self):
+
+        data = self.submit()
+
+        models = [
+            ClinicalObservation,
+            AssessmentContextRecord,
+            NEWS2Assessment,
+            AIAssessment,
+            ClinicalAlert,
+        ]
+
+        def counts():
+            return [
+                self.db.scalar(
+                    select(func.count()).select_from(model)
+                )
+                for model in models
+            ]
+
+        before = counts()
+
+        for _ in range(3):
+            self.historical_record(data)
+
+        after = counts()
+
+        self.assertEqual(before, after)

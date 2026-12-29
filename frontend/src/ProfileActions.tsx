@@ -17,6 +17,272 @@ const tabs = {
 };
 type Tab = keyof typeof tabs;
 type Row = Record<string, unknown>;
+
+type EligibilitySnapshot = {
+  id: string;
+  observation_id: string;
+  age_years: number | null;
+  calendar_days: number | null;
+  population: string;
+  setting: string | null;
+  supported_setting: boolean | null;
+  eligible_adult_demo: boolean;
+  pregnant: boolean | null;
+  postpartum: boolean | null;
+  patient_active: boolean;
+  ai_model_population_confirmed: boolean;
+  documentation_eligible: boolean;
+  adult_alerts_eligible: boolean;
+  news2_eligible: boolean;
+  ai_eligible: boolean;
+  exclusion_reasons: Record<string, string[]>;
+  policy_version: string;
+  simulation_only: boolean;
+  evaluated_at: string;
+};
+
+type SavedAssessment = {
+  context: EligibilitySnapshot | null;
+  news2_saved: boolean;
+  ai_saved: boolean;
+  saved_alert_count: number;
+};
+
+function historicalLabel(value: string) {
+  return value
+    .replaceAll("_", " ")
+    .toLowerCase()
+    .replace(/^./, c => c.toUpperCase());
+}
+
+function historicalYesNo(value: boolean | null) {
+  if (value === true) return "Yes";
+  if (value === false) return "No";
+  return "Unknown";
+}
+
+function HistoricalAssessmentView({
+  value,
+}: {
+  value: unknown;
+}) {
+  if (!value || typeof value !== "object") {
+    return (
+      <p>
+        Historical assessment information unavailable.
+      </p>
+    );
+  }
+
+  const saved = value as SavedAssessment;
+  const c = saved.context;
+
+  const card = {
+    padding: 12,
+    border: "1px solid var(--edge)",
+    borderRadius: 12,
+    marginTop: 10,
+    overflowWrap: "anywhere" as const,
+  };
+
+  const grid = {
+    display: "grid",
+    gridTemplateColumns:
+      "repeat(auto-fit, minmax(min(155px, 100%), 1fr))",
+    gap: 12,
+  };
+
+  const age = c
+    ? c.age_years === 0 && c.calendar_days != null
+      ? `${c.calendar_days} calendar days`
+      : c.age_years != null
+        ? `${c.age_years} years`
+        : c.calendar_days != null
+          ? `${c.calendar_days} calendar days`
+          : "Unknown"
+    : "Unavailable";
+
+  const fields: [string, string][] = c
+    ? [
+        ["Age at recording", age],
+        ["Population", historicalLabel(c.population)],
+        ["Hospital setting", c.setting ?? "Unknown"],
+        ["Pregnancy", historicalYesNo(c.pregnant)],
+        ["Postpartum", historicalYesNo(c.postpartum)],
+        [
+          "Supported setting",
+          historicalYesNo(c.supported_setting),
+        ],
+        [
+          "Adult demo confirmed",
+          historicalYesNo(c.eligible_adult_demo),
+        ],
+        [
+          "Patient active at evaluation",
+          historicalYesNo(c.patient_active),
+        ],
+        [
+          "Documentation eligible",
+          historicalYesNo(c.documentation_eligible),
+        ],
+        [
+          "AI population confirmed",
+          historicalYesNo(c.ai_model_population_confirmed),
+        ],
+      ]
+    : [];
+
+  const sections = [
+    {
+      title: "NEWS2",
+      eligible: c?.news2_eligible,
+      evidence: saved.news2_saved
+        ? "Saved assessment available"
+        : "No saved assessment",
+      reasons: c?.exclusion_reasons?.news2 ?? [],
+    },
+    {
+      title: "Adult alerts",
+      eligible: c?.adult_alerts_eligible,
+      evidence: `${saved.saved_alert_count} saved alerts`,
+      reasons: c?.exclusion_reasons?.adult_alerts ?? [],
+    },
+    {
+      title: "AI assessment",
+      eligible: c?.ai_eligible,
+      evidence: saved.ai_saved
+        ? "Saved assessment available"
+        : "No saved assessment",
+      reasons: c?.exclusion_reasons?.ai_assessment ?? [],
+    },
+  ];
+
+  return (
+    <details style={card}>
+      <summary
+        style={{
+          cursor: "pointer",
+          fontWeight: 700,
+        }}
+      >
+        Assessment history
+        {" / "}
+        {c
+          ? historicalLabel(c.population)
+          : "No recorded context"}
+      </summary>
+
+      <p>
+        Simulation only. Eligibility reflects the original
+        evaluation. Saved results reflect available records.
+      </p>
+
+      {!c && (
+        <div style={card}>
+          <strong>Historical context unavailable</strong>
+          <p>
+            No eligibility snapshot is stored for this observation.
+            Previous eligibility cannot be established.
+          </p>
+        </div>
+      )}
+
+      {c && (
+        <>
+          <h4>Original assessment context</h4>
+
+          <div style={grid}>
+            {fields.map(([label, text]) => (
+              <div key={label}>
+                <small>{label}</small>
+                <div><strong>{text}</strong></div>
+              </div>
+            ))}
+          </div>
+
+          {(c.exclusion_reasons?.documentation ?? [])
+            .map(reason => (
+              <p key={reason}>
+                Documentation / {historicalLabel(reason)}
+              </p>
+            ))}
+        </>
+      )}
+
+      <h4>Scoring and saved results</h4>
+
+      {sections.map(section => (
+        <div
+          key={section.title}
+          style={{
+            ...card,
+            borderLeft:
+              section.eligible === true
+                ? "4px solid #26bda6"
+                : section.eligible === false
+                  ? "4px solid #dfa747"
+                  : "4px solid #8494ad",
+          }}
+        >
+          <strong>{section.title}</strong>
+
+          <p>
+            {section.eligible === true
+              ? "Eligible at evaluation"
+              : section.eligible === false
+                ? "Ineligible at evaluation"
+                : "Eligibility unknown"}
+          </p>
+
+          <p>{section.evidence}</p>
+
+          {section.reasons.length > 0 && (
+            <>
+              <small>Recorded exclusion reasons</small>
+              <ul>
+                {section.reasons.map((reason, index) => (
+                  <li key={`${reason}-${index}`}>
+                    {historicalLabel(reason)}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      ))}
+
+      <p>
+        A missing result does not establish whether scoring
+        was requested. Zero saved alerts does not establish
+        whether alert rules were evaluated.
+      </p>
+
+      {c && (
+        <details style={card}>
+          <summary style={{ cursor: "pointer" }}>
+            Audit information
+          </summary>
+
+          <p>Policy version / {c.policy_version}</p>
+
+          <p>
+            Evaluated /{" "}
+            {new Date(c.evaluated_at).toLocaleString()}
+          </p>
+
+          <p>Context ID / {c.id}</p>
+          <p>Observation ID / {c.observation_id}</p>
+
+          <p>
+            Simulation only /{" "}
+            {historicalYesNo(c.simulation_only)}
+          </p>
+        </details>
+      )}
+    </details>
+  );
+}
+
 function Records({
   url,
   tab,
@@ -92,6 +358,10 @@ function Records({
                   Consciousness {String(r.consciousness ?? "—")}
                 </p>
                 <p>{String(r.notes ?? "")}</p>
+
+                <HistoricalAssessmentView
+                  value={r.historical_assessment}
+                />
               </>
             ) : tab === "alerts" ? (
               <>

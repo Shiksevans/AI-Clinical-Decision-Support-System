@@ -187,6 +187,43 @@ class GeneratedAI(BaseModel):
     simulation_only: Literal[True]
 
 
+
+class HistoricalEligibility(BaseModel):
+    """Original eligibility snapshot for a simulated observation."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    observation_id: UUID
+    age_years: int | None
+    calendar_days: int | None
+    population: str
+    setting: str | None
+    supported_setting: bool | None
+    eligible_adult_demo: bool
+    pregnant: bool | None
+    postpartum: bool | None
+    patient_active: bool
+    ai_model_population_confirmed: bool
+    documentation_eligible: bool
+    adult_alerts_eligible: bool
+    news2_eligible: bool
+    ai_eligible: bool
+    exclusion_reasons: dict[str, list[str]]
+    policy_version: str
+    simulation_only: bool
+    evaluated_at: datetime
+
+
+class HistoricalAssessment(BaseModel):
+    """Stored eligibility and currently persisted assessment evidence."""
+
+    context: HistoricalEligibility | None
+    news2_saved: bool
+    ai_saved: bool
+    saved_alert_count: int = Field(ge=0)
+
+
 class ObservationResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
@@ -212,6 +249,8 @@ class ObservationResponse(BaseModel):
     created_at: datetime
     # Only populated by the creation request. Use AI history for later reads.
     scoring_at_creation: dict | None = None
+
+    historical_assessment: HistoricalAssessment | None = None
 
     generated_ai_assessment: GeneratedAI | None = None
 
