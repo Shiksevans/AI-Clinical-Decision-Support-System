@@ -34,6 +34,17 @@ async function get(path:string){
 
 const childGroups = {
 
+  "Development and function":
+    "gross_motor_observation fine_motor_observation developmental_communication social_emotional_observation cognitive_play_observation caregiver_developmental_concerns",
+
+  "Hydration observations":
+    "oral_mucosa_appearance hydration_eye_appearance skin_turgor tear_production wet_nappy_count caregiver_hydration_observation",
+
+  "Infant feeding and tubes":
+    "breastfeeding_duration breast_attachment_observation suck_swallow_observation milk_feed_type feeding_tube_type feeding_tube_external_length",
+
+
+
   "Vital signs":
     "heart_rate respiratory_rate oxygen_saturation body_temperature systolic_bp diastolic_bp",
 
@@ -93,6 +104,23 @@ const childNotes = {
 
 const groups = {
 
+  "Thermal care":
+    "incubator_air_temperature incubator_set_temperature incubator_humidity servo_temperature_setting temperature_probe_site thermal_support_device",
+
+  "Jaundice and bilirubin":
+    "total_serum_bilirubin transcutaneous_bilirubin conjugated_bilirubin unconjugated_bilirubin phototherapy_status phototherapy_device",
+
+  "Respiratory events":
+    "apnoea_event_duration event_lowest_heart_rate event_lowest_spo2 respiratory_event_description respiratory_event_intervention respiratory_event_recovery",
+
+  "Breastfeeding and tubes":
+    "breastfeeding_duration breast_attachment_observation suck_swallow_observation milk_feed_type feeding_tube_type feeding_tube_external_length",
+
+  "Hydration observations":
+    "oral_mucosa_appearance hydration_eye_appearance skin_turgor tear_production wet_nappy_count caregiver_hydration_observation",
+
+
+
   "Birth and growth":
     "birth_weight neonatal_weight recumbent_length head_circumference",
 
@@ -121,6 +149,8 @@ const groups = {
 
 function displayUnit(code: string, u: string) {
 
+  if (u === "umol/L") return "\u00b5mol/L";
+
   if (u === "Cel") return "\u00b0C";
 
   if (u === "-" || u === "1") return "";
@@ -131,6 +161,9 @@ function displayUnit(code: string, u: string) {
       "pulse_rate",
       "heart_rate",
       "fetal_heart_rate",
+      "event_lowest_heart_rate",
+      "ecg_ventricular_rate",
+      "ecg_atrial_rate",
     ].includes(code)
   ) {
     return "bpm";
