@@ -38,3 +38,16 @@ __all__ = [
     "BirthDetails",
     "AssessmentContextRecord",
 ]
+
+
+
+from app.models.maternity_observation import (
+    MaternityPanel,
+    MaternityReading,
+)
+
+__all__ = [
+    *__all__,
+    "MaternityPanel",
+    "MaternityReading",
+]

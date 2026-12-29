@@ -237,3 +237,16 @@ class PregnancyEpisode(Base):
     """A single documented pregnancy episode."""
 
     __table__ = pregnancy_episodes
+
+
+
+# Composite ownership key for maternity observations.
+from sqlalchemy import UniqueConstraint as _MaternityOwnerKey
+
+PregnancyEpisode.__table__.append_constraint(
+    _MaternityOwnerKey(
+        "patient_id",
+        "id",
+        name="uq_pregnancy_owner_identity",
+    )
+)
