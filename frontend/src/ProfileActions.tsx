@@ -174,8 +174,462 @@ function Edit({ p }: { p: Person }) {
     </fieldset>
   );
 }
+function flag(
+  f:FormData,
+  key:string,
+){
+
+  const v = f.get(key)
+
+  return v==="yes"
+    ? true
+    : v==="no"
+      ? false
+      : null
+}
+
+
+function outcome(data:unknown){
+
+  if(!data || typeof data!=="object"){
+
+    return (
+      "Observation saved. " +
+      "Assessment status unavailable."
+    )
+  }
+
+  const d = data as Record<string,unknown>
+
+  const reasons =
+    d.exclusions as Record<string,string[]>|undefined
+
+
+  const describe = (
+    key:string,
+    ok:string,
+    group:string,
+  )=>{
+
+    if(d[key]===true) return ok
+
+    const why = reasons?.[group]
+
+    return Array.isArray(why) && why.length
+
+      ? "withheld (" +
+        why.map(
+          x=>String(x)
+            .replaceAll("_"," ")
+            .toLowerCase()
+        ).join(", ") +
+        ")"
+
+      : d[key]===false
+        ? "not requested"
+        : "unknown"
+  }
+
+
+  return [
+
+    "Observation saved",
+
+    "Alerts: " +
+      describe(
+        "alerts_evaluated",
+        "rules evaluated",
+        "adult_alerts",
+      ),
+
+    "NEWS2: " +
+      describe(
+        "news2_generated",
+        "generated",
+        "news2",
+      ),
+
+    "AI: " +
+      describe(
+        "ai_generated",
+        "generated",
+        "ai_assessment",
+      ),
+
+    "Policy: " +
+      String(d.policy??"unknown"),
+
+  ].join(" | ")
+}
+
+
+function Context({p}:{p:Person}){
+
+  const [setting,setSetting] = useState("")
+
+  const [preg,setPreg] = useState("")
+
+  const [post,setPost] = useState("")
+
+  const [opt,setOpt] = useState(false)
+
+  const [news,setNews] = useState(false)
+
+  const [health,setHealth] = useState(
+    "Checking availability..."
+  )
+
+
+  useEffect(()=>{
+
+    const c = new AbortController()
+
+    fetch(
+      "/api/ai/health",
+      {
+        signal:AbortSignal.any([
+          c.signal,
+          AbortSignal.timeout(10000),
+        ]),
+      }
+    )
+
+    .then(async r=>{
+
+      if(!r.ok) throw Error()
+
+      const result = await r.json()
+
+      if(!c.signal.aborted){
+
+        setHealth(
+          result.status==="ok"
+            ? "Available"
+            : "Unconfirmed"
+        )
+      }
+    })
+
+    .catch(()=>{
+
+      if(!c.signal.aborted){
+
+        setHealth(
+          "Unavailable or unreachable"
+        )
+      }
+    })
+
+    return ()=>c.abort()
+
+  },[])
+
+
+  function reset(){
+
+    setOpt(false)
+    setNews(false)
+
+  }
+
+
+  const valid =
+    Number.isInteger(p.age) &&
+    p.age>=0
+
+  const adult =
+    valid && p.age>=18
+
+  const age =
+    !valid
+      ? "Age unknown"
+      : p.age===0
+        ? "Under one year"
+        : p.age+" years"
+
+
+  const reason =
+
+    !adult
+
+      ? "Outside confirmed adult demo age"
+
+      : setting!=="General ward"
+
+        ? "Only General ward is enabled for this simulation"
+
+        : preg!=="no"
+
+          ? "Pregnancy is present or unknown"
+
+          : post!=="no"
+
+            ? "Postpartum status is present or unknown"
+
+            : ""
+
+
+  const enabled = !reason && opt
+
+
+  return (
+
+    <section
+      className="wide"
+      style={{
+        border:"1px solid var(--edge)",
+        padding:16,
+        borderRadius:14,
+        display:"grid",
+        gap:12,
+      }}
+    >
+
+      <h3>Assessment context</h3>
+
+      <strong>
+
+        {p.full_name} / {age} / {
+          adult
+            ? "Adult demo age"
+            : valid
+              ? "Paediatric"
+              : "Unclassified"
+        }
+
+      </strong>
+
+
+      <label>
+
+        Hospital setting
+
+        <select
+          name="setting"
+          value={setting}
+          onChange={e=>{
+
+            reset()
+
+            setSetting(e.target.value)
+
+          }}
+        >
+
+          <option value="">
+            Unknown
+          </option>
+
+          {[
+            "General ward",
+            "Emergency",
+            "Outpatient",
+            "Paediatrics",
+            "Neonatal",
+            "Maternity",
+            "Critical care",
+            "Surgery",
+            "Palliative care",
+            "Other",
+          ].map(x=>(
+
+            <option
+              key={x}
+            >
+              {x}
+            </option>
+
+          ))}
+
+        </select>
+
+      </label>
+
+
+      {adult && (
+
+        <>
+
+          <label>
+
+            Pregnancy status
+
+            <select
+              name="pregnant"
+              value={preg}
+              onChange={e=>{
+
+                reset()
+
+                setPreg(e.target.value)
+
+              }}
+            >
+
+              <option value="">
+                Unknown
+              </option>
+
+              <option value="yes">
+                Yes
+              </option>
+
+              <option value="no">
+                No
+              </option>
+
+            </select>
+
+          </label>
+
+
+          <label>
+
+            Postpartum status
+
+            <select
+              name="postpartum"
+              value={post}
+              onChange={e=>{
+
+                reset()
+
+                setPost(e.target.value)
+
+              }}
+            >
+
+              <option value="">
+                Unknown
+              </option>
+
+              <option value="yes">
+                Yes
+              </option>
+
+              <option value="no">
+                No
+              </option>
+
+            </select>
+
+          </label>
+
+        </>
+
+      )}
+
+
+      <div
+        aria-live="polite"
+        style={{
+          padding:12,
+          borderRadius:10,
+          border:"1px solid var(--edge)",
+          borderLeft:
+            "4px solid "+
+            (reason?"#d6a24c":"#20b89e"),
+        }}
+      >
+
+        <strong>
+          {reason
+            ? "Adult scoring withheld"
+            : "Assessment context confirmed"}
+        </strong>
+
+        <p>
+          {reason ||
+            "Context supports optional adult simulation rules."}
+        </p>
+
+      </div>
+
+
+      <label>
+
+        <input
+          type="checkbox"
+          name="adult"
+          disabled={!!reason}
+          checked={enabled}
+          onChange={e=>{
+
+            setOpt(e.target.checked)
+
+            setNews(false)
+
+          }}
+        />
+
+        Confirm adult demo eligibility
+        and evaluate alert rules
+
+      </label>
+
+
+      <label>
+
+        <input
+          type="checkbox"
+          name="news"
+          disabled={!enabled}
+          checked={enabled && news}
+          onChange={e=>
+            setNews(e.target.checked)
+          }
+        />
+
+        Calculate NEWS2 using Scale 1
+
+      </label>
+
+
+      <div
+        style={{
+          padding:12,
+          border:"1px solid var(--edge)",
+          borderRadius:10,
+        }}
+      >
+
+        <strong>AI assessment</strong>
+
+        <p>
+          Model resources / {health}
+        </p>
+
+        <label>
+
+          <input
+            type="checkbox"
+            disabled
+          />
+
+          AI scoring unavailable.
+          No model approved for patient observations.
+
+        </label>
+
+      </div>
+
+
+      <small>
+
+        Simulation only. You can save
+        measurements without scoring.
+        The server verifies eligibility
+        at submission.
+
+      </small>
+
+    </section>
+
+  )
+}
+
+
 function Observe({ p }: { p: Person }) {
-  const [adult, enable] = useState(false);
   return (
     <fieldset>
       {Object.entries(vitals).map(([k, label]) => (
@@ -218,29 +672,7 @@ function Observe({ p }: { p: Person }) {
         Notes
         <textarea name="notes" maxLength={3000} />
       </label>
-      {p.age >= 18 && (
-        <label className="wide">
-          <input
-            type="checkbox"
-            name="adult"
-            checked={adult}
-            onChange={(e) => enable(e.target.checked)}
-          />
-          Eligible synthetic adult demo · enable rule evaluation
-        </label>
-      )}
-      {adult && (
-        <>
-          <label>
-            <input type="checkbox" name="ai" />
-            Calculate AI
-          </label>
-          <label>
-            <input type="checkbox" name="news" />
-            Calculate NEWS2 · confirmed non-pregnant simulation, Scale 1
-          </label>
-        </>
-      )}
+      <Context key={p.id} p={p} />
     </fieldset>
   );
 }
@@ -287,7 +719,13 @@ export default function Actions({
         supplemental_oxygen: f.get("oxygen") === "Yes",
         consciousness: f.get("consciousness"),
         eligible_adult_demo: f.has("adult"),
-        calculate_ai: f.has("ai"),
+        calculate_ai: false,
+
+        setting: f.get("setting") || null,
+
+        pregnant: flag(f,"pregnant"),
+
+        postpartum: flag(f,"postpartum"),
         calculate_news2: f.has("news"),
         notes: f.get("notes") || null,
       };
@@ -297,7 +735,7 @@ export default function Actions({
           "Systolic pressure cannot be lower than diastolic pressure.",
         );
       if (f.has("news"))
-        Object.assign(body, { pregnant: false, oxygen_scale: 1 });
+        body.oxygen_scale = 1;
     } else if (ack) {
       path =
         "/api/alerts/" + encodeURIComponent(String(alert.id)) + "/acknowledge";
@@ -344,7 +782,7 @@ export default function Actions({
       select(obs ? "observations" : ack ? "alerts" : "");
       bump((v) => v + 1);
       say(
-        obs ? "Observation saved." : ack ? "Acknowledged." : "Patient updated.",
+        obs ? outcome(data?.scoring_at_creation) : ack ? "Acknowledged." : "Patient updated.",
       );
     } catch {
       block(true);
