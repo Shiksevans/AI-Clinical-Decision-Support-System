@@ -1,3 +1,4 @@
+import Growth from "./Growth"
 
 import {useRef,useState} from "react"
 
@@ -160,6 +161,7 @@ export default function WardPanel({
         p={p}
         neonatal={neonatal}
       />
+      {!neonatal && <Growth p={p}/>}
 
       {!neonatal &&
         Number.isInteger(p.age) &&
