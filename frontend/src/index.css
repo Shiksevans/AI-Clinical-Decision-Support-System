@@ -2332,3 +2332,962 @@ dialog.wl-rec-dialog .wl-rec-reading-head small {
     font-size: 16px;
   }
 }
+
+
+/* WardLight labour monitoring and digital partograph */
+
+.wl-maternity .wl-labour {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  padding: 18px;
+  margin: 22px 0;
+  border: 1px solid #34516a;
+  border-left: 4px solid #4cdbc4;
+  border-radius: 16px;
+  background: #102036;
+  overflow-wrap: anywhere;
+}
+
+.wl-maternity .wl-labour h4 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.4;
+  font-weight: 700;
+  color: #edf6ff;
+}
+
+.wl-maternity .wl-labour strong {
+  display: block;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #eff6ff;
+}
+
+.wl-maternity .wl-labour small {
+  display: block;
+  font-size: 12px;
+  color: #acc5dc;
+  line-height: 1.5;
+}
+
+.wl-maternity .wl-labour p {
+  margin: 0;
+  color: #b2c9dd;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.wl-labour-heading,
+.wl-labour-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.wl-labour-actions {
+  justify-content: flex-start;
+}
+
+.wl-labour-notice {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 11px;
+  border-left: 3px solid #4fddc5;
+  background: #173544;
+}
+
+.wl-labour label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  color: #dce9f7;
+}
+
+.wl-labour input,
+.wl-labour select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  min-height: 44px;
+  color-scheme: dark;
+  background: #0c1a2d;
+  border: 1px solid #37516b;
+  color: #edf5ff;
+  border-radius: 10px;
+}
+
+.wl-labour-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.wl-labour-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+.wl-labour-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  gap: 10px;
+}
+
+.wl-labour-grid > div {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  padding: 14px;
+  border: 1px solid #304a62;
+  border-radius: 12px;
+  background: #172d41;
+  min-width: 0;
+}
+
+.wl-maternity .wl-labour-grid strong {
+  font-size: 19px;
+  line-height: 1.4;
+}
+
+.wl-maternity .wl-labour-chart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid #304961;
+  border-radius: 13px;
+  background: #0d1c30;
+}
+
+.wl-labour-plot {
+  width: 100%;
+  min-width: 0;
+}
+
+.wl-labour-empty {
+  padding: 13px;
+  background: #14283d;
+  border-radius: 9px;
+}
+
+.wl-labour-timeline {
+  padding: 14px;
+  border: 1px solid #36506c;
+  border-radius: 12px;
+}
+
+.wl-labour-timeline summary {
+  cursor: pointer;
+  color: #a8d3f7;
+}
+
+.wl-maternity .wl-labour-timeline article {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 13px;
+  background: #172c40;
+  border-radius: 10px;
+}
+
+.wl-labour button:focus-visible,
+.wl-labour input:focus-visible,
+.wl-labour select:focus-visible {
+  outline: 2px solid #48dcc5;
+  outline-offset: 2px;
+}
+
+@media (max-width: 620px) {
+  .wl-maternity .wl-labour {
+    padding: 12px;
+  }
+
+  .wl-labour-dates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wl-labour-actions button {
+    flex: 1 1 100px;
+  }
+
+  .wl-maternity .wl-labour-chart {
+    padding: 9px;
+  }
+}
+
+
+/* WARDLIGHT PARTOGRAPH 6C6 */
+
+.wl-labour {
+  --labour-bg: #0d1b2b;
+  --labour-panel: #122338;
+  --labour-card: #162b40;
+  --labour-border: #2a435b;
+  --labour-text: #edf5ff;
+  --labour-muted: #aec3d9;
+  --labour-accent: #47ddc4;
+  --labour-fetal: #c1a6ff;
+
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 22px 0;
+  padding: 20px;
+  border: 1px solid var(--labour-border);
+  border-radius: 18px;
+  background: var(--labour-bg);
+  color: var(--labour-text);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+}
+
+.wl-labour *,
+.wl-labour *::before,
+.wl-labour *::after {
+  box-sizing: border-box;
+}
+
+.wl-labour .wl-labour-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+}
+
+.wl-labour > .wl-labour-heading {
+  padding: 4px 0;
+}
+
+.wl-labour .wl-labour-heading h4 {
+  margin: 0 0 5px;
+  color: var(--labour-text);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+
+.wl-labour small {
+  color: var(--labour-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.wl-labour .wl-labour-notice {
+  display: block;
+  margin: 18px 0;
+  padding: 14px 16px;
+  border: 1px solid #705832;
+  border-left: 4px solid #efb84b;
+  border-radius: 12px;
+  background: #28251e;
+  color: #f6dfae;
+}
+
+.wl-labour .wl-labour-notice strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #ffd47b;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.wl-labour .wl-labour-notice p {
+  margin: 0;
+  color: #ead9b7;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.wl-labour label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  margin-bottom: 12px;
+  color: var(--labour-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.wl-labour select,
+.wl-labour input[type="date"] {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #36516c;
+  border-radius: 10px;
+  background: #12253a;
+  color: var(--labour-text);
+  font-size: 14px;
+  color-scheme: dark;
+}
+
+.wl-labour .wl-labour-dates {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 14px;
+  margin: 12px 0 0;
+}
+
+.wl-labour .wl-labour-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0 14px;
+}
+
+.wl-labour button {
+  min-height: 40px;
+  padding: 10px 16px;
+  border: 1px solid #36516c;
+  border-radius: 10px;
+  background: #192f45;
+  color: #e9f3ff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.wl-labour button:hover:not(:disabled) {
+  border-color: #5d829f;
+  background: #233e56;
+}
+
+.wl-labour button.primary {
+  border-color: #47ddc4;
+  background: #47ddc4;
+  color: #062c29;
+  font-weight: 700;
+}
+
+.wl-labour button.primary:hover:not(:disabled) {
+  border-color: #74ead4;
+  background: #74ead4;
+  color: #062c29;
+}
+
+.wl-labour button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.wl-labour button:focus-visible,
+.wl-labour input:focus-visible,
+.wl-labour select:focus-visible,
+.wl-labour summary:focus-visible {
+  outline: 3px solid #77e9d8;
+  outline-offset: 4px;
+}
+
+.wl-labour .wl-labour-results {
+  min-width: 0;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--labour-border);
+}
+
+.wl-labour-results > .wl-labour-heading {
+  padding: 14px 16px;
+  border: 1px solid #2a4b60;
+  border-radius: 12px;
+  background: #122b3c;
+}
+
+.wl-labour-results > .wl-labour-heading strong {
+  color: var(--labour-accent);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.wl-labour-results > h4 {
+  margin: 24px 0 12px;
+  color: var(--labour-text);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+
+.wl-labour-results > p {
+  margin: 6px 0 16px;
+  color: var(--labour-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.wl-labour .wl-labour-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 12px;
+  margin: 12px 0 20px;
+}
+
+.wl-labour .wl-labour-grid > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 5px;
+  min-width: 0;
+  min-height: 115px;
+  padding: 15px;
+  border: 1px solid var(--labour-border);
+  border-radius: 14px;
+  background: var(--labour-card);
+  overflow-wrap: anywhere;
+}
+
+.wl-labour-grid > div > small:first-child {
+  color: #c2d4e7;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.wl-labour-grid > div > strong {
+  display: block;
+  margin: 3px 0;
+  color: var(--labour-accent);
+  font-size: clamp(17px, 2vw, 24px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.wl-labour-grid > div > small {
+  font-size: 11px;
+}
+
+.wl-labour-grid > div > p {
+  margin: 4px 0 0;
+  color: #f2cf91;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.wl-labour-results > section[aria-label] {
+  min-width: 0;
+  margin: 20px 0;
+  padding: 14px;
+  border: 1px solid var(--labour-border);
+  border-radius: 16px;
+  background: #0f2032;
+}
+
+.wl-labour-results > section[aria-label] > h5 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 16px;
+  color: var(--labour-accent);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.15px;
+  overflow-wrap: anywhere;
+}
+
+.wl-labour-results > section[aria-label] > h5::before {
+  display: block;
+  width: 4px;
+  height: 19px;
+  border-radius: 5px;
+  background: currentColor;
+  content: "";
+}
+
+.wl-labour-results >
+section[aria-label="fetal measurements"] {
+  border-color: #4c416c;
+  background: #171e34;
+}
+
+.wl-labour-results >
+section[aria-label="fetal measurements"] > h5 {
+  color: var(--labour-fetal);
+}
+
+.wl-labour .wl-labour-chart {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #2b455f;
+  border-radius: 14px;
+  background: var(--labour-panel);
+}
+
+.wl-labour-chart .wl-labour-heading {
+  margin-bottom: 12px;
+}
+
+.wl-labour-chart .wl-labour-heading strong {
+  color: var(--labour-text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.wl-labour-chart .wl-labour-heading small {
+  color: #afc8df;
+  font-size: 11px;
+}
+
+.wl-labour .wl-labour-plot {
+  width: 100%;
+  min-width: 0;
+  margin: 8px 0;
+}
+
+.wl-labour-chart > small {
+  display: block;
+  margin: 8px 0;
+  color: var(--labour-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.wl-labour .wl-labour-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 105px;
+  margin: 5px 0;
+  padding: 16px;
+  border: 1px dashed #385068;
+  border-radius: 10px;
+  color: #a7bdd1;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.wl-labour [role="alert"] {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #935668;
+  border-radius: 10px;
+  background: #361f2a;
+  color: #ffb9c4;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.wl-labour [role="status"] {
+  padding: 15px;
+  color: var(--labour-muted);
+  font-size: 13px;
+}
+
+.wl-labour-results details {
+  min-width: 0;
+  margin-top: 12px;
+  padding: 13px 15px;
+  border: 1px solid var(--labour-border);
+  border-radius: 12px;
+  background: #14273a;
+}
+
+.wl-labour-results details summary {
+  color: #d9e8f7;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.wl-labour-results details[open] summary {
+  margin-bottom: 12px;
+  color: var(--labour-accent);
+}
+
+.wl-labour-results details ol {
+  margin: 10px 0 0;
+  padding-left: 22px;
+}
+
+.wl-labour-results details li {
+  padding: 8px 0;
+  border-bottom: 1px solid #2b4056;
+  color: #d4e3f3;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.wl-labour-results details li:last-child {
+  border-bottom: 0;
+}
+
+.wl-labour .wl-labour-timeline {
+  margin-top: 22px;
+  padding: 16px;
+}
+
+.wl-labour-timeline article {
+  min-width: 0;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #30495f;
+  border-left: 3px solid var(--labour-accent);
+  border-radius: 10px;
+  background: #102136;
+  overflow-wrap: anywhere;
+}
+
+.wl-labour-timeline article p {
+  margin: 6px 0;
+  color: #d8e7f7;
+  line-height: 1.5;
+}
+
+@media (max-width: 768px) {
+  .wl-labour {
+    padding: 14px;
+    border-radius: 14px;
+  }
+
+  .wl-labour-results > section[aria-label] {
+    padding: 10px;
+  }
+
+  .wl-labour .wl-labour-grid {
+    gap: 10px;
+  }
+
+  .wl-labour .wl-labour-chart {
+    padding: 10px;
+  }
+
+  .wl-labour .wl-labour-heading h4 {
+    font-size: 17px;
+  }
+}
+
+@media (max-width: 480px) {
+  .wl-labour {
+    padding: 10px;
+  }
+
+  .wl-labour > .wl-labour-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .wl-labour > .wl-labour-heading button {
+    width: 100%;
+  }
+
+  .wl-labour .wl-labour-dates {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wl-labour .wl-labour-actions button {
+    flex: 1 1 110px;
+  }
+
+  .wl-labour .wl-labour-grid {
+    grid-template-columns:
+      repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  }
+
+  .wl-labour .wl-labour-grid > div {
+    min-height: 105px;
+    padding: 12px;
+  }
+
+  .wl-labour-results > section[aria-label] {
+    padding: 8px;
+  }
+
+  .wl-labour .wl-labour-chart {
+    padding: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-labour button {
+    transition: none;
+  }
+}
+
+/* END WARDLIGHT PARTOGRAPH 6C6 */
+
+
+/* WARDLIGHT PARTOGRAPH 6C7 */
+
+.wl-labour .wl-labour-current-reading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 10px 0 6px;
+  padding: 10px 12px;
+  border: 1px solid #29485b;
+  border-radius: 10px;
+  background: #102a37;
+}
+
+.wl-labour .wl-labour-current-reading > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.wl-labour .wl-labour-current-reading small {
+  display: block;
+  color: #b3c8dc;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.wl-labour .wl-labour-current-reading strong {
+  display: block;
+  color: #55e1ca;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.wl-labour .wl-labour-current-reading strong span {
+  font-size: 12px;
+  font-weight: 500;
+  color: #b9d4df;
+}
+
+.wl-labour .wl-labour-current-reading time {
+  color: #b4cbe0;
+  font-size: 11px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.wl-labour
+.wl-labour-current-reading[data-subject="fetal"] {
+  background: #231f3e;
+  border-color: #514374;
+}
+
+.wl-labour
+.wl-labour-current-reading[data-subject="fetal"]
+strong {
+  color: #c7b1ff;
+}
+
+.wl-labour
+.wl-labour-current-reading
+.wl-labour-missing-reason {
+  flex-basis: 100%;
+  color: #f1cf93;
+  overflow-wrap: anywhere;
+}
+
+.wl-labour .wl-labour-chart {
+  padding: 12px;
+  min-width: 0;
+}
+
+.wl-labour .wl-labour-chart .wl-labour-heading {
+  margin-bottom: 6px;
+  gap: 5px 10px;
+}
+
+.wl-labour .wl-labour-chart .wl-labour-heading strong {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.wl-labour .wl-labour-chart .wl-labour-heading small {
+  font-size: 10px;
+}
+
+.wl-labour .wl-labour-empty {
+  min-height: 52px;
+  padding: 10px;
+  margin: 8px 0 0;
+  font-size: 11px;
+}
+
+.wl-labour .wl-labour-plot {
+  margin: 4px 0;
+  min-height: 0;
+  height: auto;
+}
+
+.wl-labour .wl-labour-chart > small {
+  margin: 5px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.wl-labour-results > section[aria-label] {
+  padding: 12px;
+}
+
+.wl-labour-results > section[aria-label] > h5 {
+  margin-bottom: 12px;
+}
+
+@media (max-width: 600px) {
+  .wl-labour .wl-labour-current-reading {
+    padding: 9px 10px;
+  }
+
+  .wl-labour .wl-labour-current-reading strong {
+    font-size: 19px;
+  }
+
+  .wl-labour .wl-labour-chart {
+    padding: 10px;
+  }
+
+  .wl-labour-results > section[aria-label] {
+    padding: 8px;
+  }
+}
+
+/* END WARDLIGHT PARTOGRAPH 6C7 */
+
+
+/* WARDLIGHT PARTOGRAPH 6C8 */
+
+.wl-labour .wl-labour-display-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.wl-labour .wl-labour-display-tools button {
+  min-height: 38px;
+  padding: 9px 14px;
+  font-size: 12px;
+}
+
+.wl-labour .wl-labour-display-tools
+button[aria-pressed="true"] {
+  border-color: #56ddc8;
+  background: #17463f;
+  color: #9bf8e7;
+}
+
+.wl-labour .wl-labour-comparison {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(100%, 110px), 1fr));
+  gap: 8px;
+  margin: 8px 0 10px;
+  padding: 10px;
+  border: 1px solid #30475d;
+  border-radius: 10px;
+  background: #0f2031;
+}
+
+.wl-labour-comparison > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wl-labour .wl-labour-comparison small {
+  color: #a9bfd4;
+  font-size: 10px;
+}
+
+.wl-labour .wl-labour-comparison strong {
+  color: #e3efff;
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.wl-labour .wl-labour-demo {
+  margin-top: 16px;
+  padding: 12px;
+  border: 2px dashed #d7aa4b;
+  border-radius: 16px;
+  background: #101f30;
+}
+
+.wl-labour .wl-labour-demo-notice {
+  padding: 15px;
+  border: 1px solid #926c33;
+  border-radius: 12px;
+  background: #30291c;
+  color: #ffe7ad;
+}
+
+.wl-labour .wl-labour-demo-notice strong {
+  display: block;
+  color: #ffd26f;
+  font-size: 14px;
+  letter-spacing: 0.8px;
+}
+
+.wl-labour .wl-labour-demo-notice p {
+  margin: 8px 0;
+  color: #f4dfb0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.wl-labour .wl-labour-demo-notice small {
+  color: #f5d797;
+}
+
+dialog:has(.wl-labour.wl-labour-expanded) {
+  width: min(96vw, 1500px) !important;
+  max-width: 96vw !important;
+  height: 94vh !important;
+  max-height: 94vh !important;
+  overflow: auto;
+}
+
+dialog:has(.wl-labour.wl-labour-expanded) > div {
+  width: 100%;
+  max-width: none;
+}
+
+.wl-labour.wl-labour-expanded {
+  width: 100%;
+  max-width: none;
+}
+
+@media (max-width: 650px) {
+  .wl-labour .wl-labour-display-tools button {
+    flex: 1 1 145px;
+  }
+
+  .wl-labour .wl-labour-demo {
+    padding: 7px;
+  }
+
+  .wl-labour .wl-labour-comparison {
+    gap: 7px;
+    padding: 8px;
+  }
+}
+
+/* END WARDLIGHT PARTOGRAPH 6C8 */

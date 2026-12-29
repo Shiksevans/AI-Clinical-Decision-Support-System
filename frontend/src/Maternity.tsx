@@ -1,3 +1,4 @@
+import LabourMonitor from "./LabourMonitor"
 import MaternityHistory from "./MaternityHistory"
 import MaternityRecorder from "./MaternityRecorder"
 import { readableDate, reviewMaternityDates } from "./maternityDates"
@@ -574,6 +575,15 @@ export default function Maternity({ p }: { p: Person }) {
         {e.simulation_only && e.patient_id === p.id && (
           <MaternityHistory
             key={"history-" + e.id}
+            patientId={p.id}
+            episodeId={e.id}
+            babies={e.fetuses}
+          />
+        )}
+
+        {e.simulation_only && e.patient_id === p.id && (
+          <LabourMonitor
+            key={"labour-" + e.id}
             patientId={p.id}
             episodeId={e.id}
             babies={e.fetuses}
