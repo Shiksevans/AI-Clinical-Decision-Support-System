@@ -115,6 +115,47 @@ class AssessmentServiceTests(unittest.TestCase):
 
         self.oid = obs.id
 
+        from app.services.assessment_context import (
+            create_assessment_context,
+        )
+
+        self.ctx = create_assessment_context(
+
+            self.db,
+
+            observation=obs,
+
+            patient=patient,
+
+            observation_date=(
+                obs.recorded_at.date()
+            ),
+
+            eligible_adult_demo=True,
+
+            pregnant=False,
+
+            postpartum=False,
+
+            setting="General ward",
+
+            supported_setting=True,
+
+            ai_model_population_confirmed=True,
+
+        )
+
+        self.enterContext(
+
+            patch(
+                "app.services.observation.APPROVED_AI_VERSIONS",
+                frozenset({
+                    self.bundle["version"]
+                }),
+            )
+
+        )
+
     # --------------------------------------------------
     # Shared assessment creation helper
     # --------------------------------------------------
@@ -131,6 +172,190 @@ class AssessmentServiceTests(unittest.TestCase):
     # --------------------------------------------------
     # Test 1: Assessment snapshot persistence
     # --------------------------------------------------
+
+    def blocked(self, reason):
+
+        from fastapi import HTTPException
+
+        self.db.flush()
+
+        with patch(
+            "app.services.ai_assessment.explain"
+        ) as inference:
+
+            with self.assertRaises(
+                HTTPException
+            ) as exc:
+
+                self.save()
+
+            self.assertEqual(
+                exc.exception.status_code,
+                409,
+            )
+
+            self.assertEqual(
+                exc.exception.detail["code"],
+                reason,
+            )
+
+            inference.assert_not_called()
+
+        self.assertIsNone(
+
+            self.db.scalar(
+
+                select(AIAssessment.id)
+
+                .where(
+                    AIAssessment.observation_id
+                    == self.oid
+                )
+
+            )
+
+        )
+
+
+    def test_denied_missing(self):
+
+        self.db.delete(self.ctx)
+
+        self.blocked(
+            "ASSESSMENT_CONTEXT_MISSING"
+        )
+
+
+    def test_denied_model(self):
+
+        with patch(
+            "app.services.observation.APPROVED_AI_VERSIONS",
+            frozenset({"other"}),
+        ):
+
+            self.blocked(
+                "MODEL_NOT_APPROVED"
+            )
+
+
+    def test_denied_context(self):
+
+        self.ctx.ai_eligible = False
+
+        self.blocked(
+            "AI_ELIGIBILITY_UNCONFIRMED"
+        )
+
+
+    def test_denied_changed_birth(self):
+
+        obs = self.db.get(
+            ClinicalObservation,
+            self.oid,
+        )
+
+        patient = self.db.get(
+            Patient,
+            obs.patient_id,
+        )
+
+        patient.date_of_birth = date(
+            1991,
+            1,
+            1,
+        )
+
+        self.blocked(
+            "BIRTH_CONTEXT_MISMATCH"
+        )
+
+
+    def test_denied_policy(self):
+
+        self.ctx.policy_version = "older"
+
+        self.blocked(
+            "POLICY_MISMATCH"
+        )
+
+
+    def test_denied_inactive(self):
+
+        obs = self.db.get(
+            ClinicalObservation,
+            self.oid,
+        )
+
+        patient = self.db.get(
+            Patient,
+            obs.patient_id,
+        )
+
+        patient.is_active = False
+
+        self.blocked(
+            "PATIENT_INACTIVE"
+        )
+
+
+    def test_old_result_preserved(self):
+
+        saved = self.save()
+
+        with patch(
+            "app.services.observation.APPROVED_AI_VERSIONS",
+            frozenset(),
+        ):
+
+            with patch(
+                "app.services.ai_assessment.explain"
+            ) as inference:
+
+                self.assertEqual(
+                    self.save().id,
+                    saved.id,
+                )
+
+                inference.assert_not_called()
+
+
+    def test_blocked_endpoint(self):
+
+        self.db.delete(self.ctx)
+        self.db.flush()
+
+        url = (
+            f"/ai/observations/"
+            f"{self.oid}/assessment"
+        )
+
+        with patch.dict(
+            app.dependency_overrides,
+            {get_db: lambda: self.db},
+        ):
+
+            with patch.object(
+                ai,
+                "resources",
+            ) as loader:
+
+                with TestClient(app) as client:
+
+                    response = client.post(url)
+
+                    self.assertEqual(
+                        response.status_code,
+                        409,
+                        response.text,
+                    )
+
+                    self.assertEqual(
+                        response.json()["detail"]["code"],
+                        "ASSESSMENT_CONTEXT_MISSING",
+                    )
+
+                    loader.assert_not_called()
+
 
     def test_snapshot(self):
 

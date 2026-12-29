@@ -10,7 +10,10 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.ml.runtime import load_resources, ModelUnavailable
-from app.services.ai_assessment import assess_observation
+from app.services.ai_assessment import (
+    assess_observation,
+    preflight_ai,
+)
 import pandas as pd
 
 from fastapi import APIRouter, HTTPException
@@ -252,8 +255,15 @@ class SavedAssessment(Explanation):
              summary="Save or retrieve a synthetic observation assessment")
 def save_assessment(observation_id: UUID, db: Session = Depends(get_db)) -> SavedAssessment:
     """Explicit simulation request. Repeated calls return the same version."""
-    bundle, reference = resources()
     try:
+
+        preflight_ai(
+            db,
+            observation_id,
+        )
+
+        bundle, reference = resources()
+
         row = assess_observation(db, observation_id, bundle, reference)
         if row is None:
             raise HTTPException(404, "Observation not found")
