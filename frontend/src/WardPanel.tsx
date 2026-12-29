@@ -291,7 +291,11 @@ const base="patients/"+encodeURIComponent(p.id)
         return
       }
 
-      D(definitions)
+      D(
+        definitions.filter(
+          item => item.ward_recordable === true
+        )
+      )
       await history()
     })
   }

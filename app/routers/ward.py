@@ -17,6 +17,21 @@ from sqlalchemy import select, func, or_
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from app.database import get_db
+from app.models.maternity_catalog import MATERNITY_DEFINITIONS
+
+
+DEDICATED_MATERNITY_CODES = frozenset(
+    item["code"] for item in MATERNITY_DEFINITIONS
+)
+
+
+def catalogue_fields(row):
+    result = fields(row)
+    result["ward_recordable"] = (
+        row.code not in DEDICATED_MATERNITY_CODES
+    )
+    return result
+
 from app.models import Patient, WardMeasurement as M, WardPanel as P, WardReading as R
 
 router = APIRouter(tags=["Ward observations · simulation only"])
@@ -133,7 +148,7 @@ def catalogue(db, category, page, limit, q=None):
     meta, stmt = window(
         db, stmt.order_by(M.category, M.code, M.revision.desc()), page, limit
     )
-    return {**meta, "items": [fields(r) for r in db.scalars(stmt)]}
+    return {**meta, "items": [catalogue_fields(r) for r in db.scalars(stmt)]}
 
 
 @router.get("/measurements/")
@@ -174,7 +189,7 @@ def definition(
     row = db.scalar(stmt.order_by(M.revision.desc()))
     if not row:
         raise HTTPException(404, "Unknown measurement or revision")
-    return fields(row)
+    return catalogue_fields(row)
 
 
 def expand(db, panels):
@@ -194,6 +209,25 @@ def record(patient_id: UUID, body: Panel, db: DB):
     """Save a fictional panel atomically. Validates storage types and units, not clinical ranges."""
     try:
         patient(db, patient_id, True)
+
+        restricted = sorted({
+            item.code
+            for item in body.readings
+            if item.code in DEDICATED_MATERNITY_CODES
+        })
+
+        if restricted:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "message": (
+                        "These measurements require dedicated "
+                        "maternity recording."
+                    ),
+                    "codes": restricted,
+                },
+            )
+
         lookup = {
             (m.code, m.revision): m
             for m in db.scalars(

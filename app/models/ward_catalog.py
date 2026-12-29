@@ -238,3 +238,12 @@ CATALOG = [
     {'code': 'cognitive_play_observation', 'revision': 1, 'kind': 'text', 'unit': '-', 'category': 'Child development and function', 'label': 'Cognitive and play observation'},
     {'code': 'caregiver_developmental_concerns', 'revision': 1, 'kind': 'text', 'unit': '-', 'category': 'Child development and function', 'label': 'Caregiver developmental concerns'},
 ]
+
+
+
+# Additional simulation-only maternity measurements.
+from app.models.maternity_catalog import MATERNITY_DEFINITIONS
+
+CATALOG.extend(
+    dict(row) for row in MATERNITY_DEFINITIONS
+)

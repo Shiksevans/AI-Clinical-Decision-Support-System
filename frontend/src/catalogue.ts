@@ -1,4 +1,5 @@
 export type Def = {
+  ward_recordable?: boolean;
   code:string;
   label:string;
   category:string;
