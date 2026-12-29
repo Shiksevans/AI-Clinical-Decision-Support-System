@@ -870,3 +870,273 @@ button:disabled {
   color: var(--ink);
   font-weight: 600;
 }
+
+
+/* WardLight 22.8.11 - Patient profile usability */
+
+.patient-tools .wl-record-section {
+  margin: 18px 0 22px;
+  padding: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: color-mix(
+    in srgb,
+    var(--mint) 4%,
+    transparent
+  );
+}
+
+.patient-tools .wl-record-vitals {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 50px;
+  padding: 13px 18px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 750;
+  cursor: pointer;
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.patient-tools .wl-record-vitals:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 15px
+    color-mix(in srgb, var(--mint) 15%, transparent);
+}
+
+.patient-tools .wl-record-section p {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.patient-tools .wl-section-heading {
+  margin: 20px 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.patient-tools .wl-patient-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin: 0 0 18px;
+}
+
+.patient-tools .wl-patient-actions button {
+  min-height: 40px;
+}
+
+.patient-tools .wl-history-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--edge);
+}
+
+.patient-tools .wl-history-tabs button {
+  min-height: 40px;
+  flex: 1 1 auto;
+  font-weight: 600;
+}
+
+.patient-tools .wl-history-tabs button[aria-pressed="true"] {
+  background: color-mix(
+    in srgb,
+    var(--mint) 10%,
+    transparent
+  );
+  color: var(--mint);
+  border-color: var(--mint);
+}
+
+.patient-tools .records {
+  max-height: none;
+  height: auto;
+  overflow: visible;
+  min-width: 0;
+}
+
+.patient-tools .wl-history-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.patient-tools .wl-history-intro small {
+  color: var(--muted);
+}
+
+.patient-tools .records article.wl-history-record {
+  padding: 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: color-mix(
+    in srgb,
+    var(--mint) 2%,
+    transparent
+  );
+}
+
+.patient-tools .wl-history-record > p:first-child {
+  margin-top: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.wl-vital-display {
+  margin: 12px 0;
+  min-width: 0;
+}
+
+.wl-vital-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 10px;
+}
+
+.wl-vital-card {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: color-mix(
+    in srgb,
+    var(--mint) 3%,
+    transparent
+  );
+}
+
+.wl-vital-card > small,
+.wl-vital-context small,
+.wl-vital-notes small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  margin-bottom: 7px;
+}
+
+.wl-vital-value {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.wl-vital-value strong {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.wl-vital-value small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.wl-vital-context {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.wl-vital-context > div {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 13px;
+}
+
+.wl-vital-context strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.wl-vital-notes {
+  margin-top: 12px;
+  padding: 14px;
+  border-left: 3px solid var(--mint);
+  background: color-mix(
+    in srgb,
+    var(--mint) 4%,
+    transparent
+  );
+  border-radius: 8px;
+}
+
+.wl-vital-notes p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.patient-tools .wl-history-record details summary {
+  cursor: pointer;
+  padding-block: 6px;
+  line-height: 1.5;
+}
+
+.patient-tools button:focus-visible,
+.patient-tools summary:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 3px;
+}
+
+@media (max-width: 540px) {
+  .patient-tools .wl-record-section {
+    padding: 12px;
+  }
+
+  .patient-tools .records article.wl-history-record {
+    padding: 12px;
+  }
+
+  .wl-vital-grid {
+    grid-template-columns:
+      repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+    gap: 8px;
+  }
+
+  .wl-vital-value strong {
+    font-size: 20px;
+  }
+
+  .wl-vital-card {
+    padding: 11px;
+  }
+
+  .patient-tools .wl-patient-actions button {
+    flex: 1 1 130px;
+  }
+
+  .patient-tools .wl-history-tabs button {
+    font-size: 13px;
+    padding: 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .patient-tools .wl-record-vitals {
+    transition: none;
+  }
+}

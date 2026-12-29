@@ -283,6 +283,120 @@ function HistoricalAssessmentView({
   );
 }
 
+
+function VitalReadingCards({
+  record,
+}: {
+  record: Row;
+}) {
+  const consciousness: Record<string, string> = {
+    A: "Alert",
+    C: "New confusion",
+    V: "Responds to voice",
+    P: "Responds to pain",
+    U: "Unresponsive",
+  };
+
+  function display(value: unknown) {
+    if (
+      value === null ||
+      value === undefined ||
+      value === ""
+    ) {
+      return "Not recorded";
+    }
+
+    return String(value);
+  }
+
+  const oxygen =
+    record.supplemental_oxygen === true
+      ? "Yes"
+      : record.supplemental_oxygen === false
+        ? "No"
+        : "Not recorded";
+
+  const awareness =
+    consciousness[String(record.consciousness)]
+    ?? display(record.consciousness);
+
+  const measurements = [
+    {
+      name: "Heart rate",
+      value: record.heart_rate,
+      unit: "bpm",
+    },
+    {
+      name: "Respiratory rate",
+      value: record.respiratory_rate,
+      unit: "breaths/min",
+    },
+    {
+      name: "Oxygen saturation",
+      value: record.oxygen_saturation,
+      unit: "%",
+    },
+    {
+      name: "Systolic BP",
+      value: record.systolic_bp,
+      unit: "mmHg",
+    },
+    {
+      name: "Diastolic BP",
+      value: record.diastolic_bp,
+      unit: "mmHg",
+    },
+    {
+      name: "Temperature",
+      value: record.temperature_c,
+      unit: "\u00b0C",
+    },
+  ];
+
+  return (
+    <div className="wl-vital-display">
+      <div className="wl-vital-grid">
+        {measurements.map(item => (
+          <div
+            className="wl-vital-card"
+            key={item.name}
+          >
+            <small>{item.name}</small>
+
+            <div className="wl-vital-value">
+              <strong>{display(item.value)}</strong>
+
+              {item.value != null && item.value !== "" && (
+                <small>{item.unit}</small>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="wl-vital-context">
+        <div>
+          <small>Supplemental oxygen</small>
+          <strong>{oxygen}</strong>
+        </div>
+
+        <div>
+          <small>Consciousness</small>
+          <strong>{awareness}</strong>
+        </div>
+      </div>
+
+      {typeof record.notes === "string" &&
+        record.notes.trim() !== "" && (
+          <div className="wl-vital-notes">
+            <small>Observation notes</small>
+            <p>{record.notes}</p>
+          </div>
+        )}
+    </div>
+  );
+}
+
 function Records({
   url,
   tab,
@@ -335,12 +449,20 @@ function Records({
   if (!rows.length) return <p>No records returned.</p>;
   return (
     <div className="records">
-      <p>Recent records · First page</p>
+      <div className="wl-history-intro">
+        <strong>Recent records</strong>
+        <small>
+          First page / {rows.length} displayed
+        </small>
+      </div>
       {rows.map((r, i) => {
         const score = r.total_score ?? r.news2_score ?? r.score;
         const time = r.recorded_at ?? r.assessed_at ?? r.created_at;
         return (
-          <article key={i}>
+          <article
+            className="wl-history-record"
+            key={String(r.id ?? i)}
+          >
             <p>
               {time
                 ? new Date(String(time)).toLocaleString()
@@ -348,16 +470,7 @@ function Records({
             </p>
             {tab === "observations" ? (
               <>
-                {Object.entries(vitals).map(([k, label]) => (
-                  <span key={k}>
-                    {label} <b>{String(r[k] ?? "—")}</b>{" "}
-                  </span>
-                ))}
-                <p>
-                  Supplemental oxygen {String(r.supplemental_oxygen ?? "—")} ·
-                  Consciousness {String(r.consciousness ?? "—")}
-                </p>
-                <p>{String(r.notes ?? "")}</p>
+                <VitalReadingCards record={r} />
 
                 <HistoricalAssessmentView
                   value={r.historical_assessment}
@@ -1068,15 +1181,39 @@ export default function Actions({
     <div className="patient-tools">
       {!mode || Object.hasOwn(tabs, mode) ? (
         <>
-          <div className="tool-row">
-<WardPanel p={p}/>
+
+          {p.is_active && (
+            <div className="wl-record-section">
+              <button
+                type="button"
+                className="primary wl-record-vitals"
+                disabled={busy}
+                onClick={() => open("Record observation")}
+              >
+                + Record vital signs
+              </button>
+
+              <p>
+                Record vital signs and review assessment
+                eligibility before saving.
+              </p>
+            </div>
+          )}
+
+          <div className="wl-section-heading">
+            Patient tools
+          </div>
+
+          <div className="tool-row wl-patient-actions">
+            <WardPanel p={p}/>
+
 
 {p.age === 0 && (
   <WardPanel p={p} neonatal/>
 )}
 
             {(p.is_active
-              ? ["Edit patient", "Record observation", "Deactivate"]
+              ? ["Edit patient", "Deactivate"]
               : ["Reactivate"]
             ).map((m) => (
               <button key={m} onClick={() => open(m)}>
@@ -1084,7 +1221,12 @@ export default function Actions({
               </button>
             ))}
           </div>
-          <div className="tool-row">
+
+          <div className="wl-section-heading">
+            Observation history
+          </div>
+
+          <div className="tool-row wl-history-tabs">
             {Object.entries(tabs).map(([k, v]) => (
               <button
                 key={k}
@@ -1110,7 +1252,11 @@ export default function Actions({
         </>
       ) : (
         <form onSubmit={save}>
-          <h2>{mode}</h2>
+          <h2>
+            {mode === "Record observation"
+              ? "Record vital signs"
+              : mode}
+          </h2>
           {mode === "Edit patient" ? (
             <Edit p={p} />
           ) : mode === "Record observation" ? (
@@ -1139,7 +1285,9 @@ export default function Actions({
                 ? "Saving…"
                 : mode === "Edit patient"
                   ? "Save changes"
-                  : "Confirm " + mode.toLowerCase()}
+                  : mode === "Record observation"
+                    ? "Save vital signs"
+                    : "Confirm " + mode.toLowerCase()}
             </button>
           </div>
         </form>
