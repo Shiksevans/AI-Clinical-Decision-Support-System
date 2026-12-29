@@ -1,16 +1,10 @@
+import { loadCatalogue, type Def } from "./catalogue";
 import Fluids from "./Fluids"
 import Growth from "./Growth"
 
 import {useRef,useState} from "react"
 
-type Def = {
-  code:string;
-  label:string;
-  category:string;
-  kind:string;
-  unit:string;
-  revision:number;
-}
+
 
 type Row = Def & {
   subject_ref:string;
@@ -250,8 +244,21 @@ const base="patients/"+encodeURIComponent(p.id)
   function launch(){
     dialog.current?.showModal()
     run(async()=>{
-      const data=await get("measurements/?limit=200")
-      D(data.items)
+      D([])
+
+      let definitions: Def[]
+
+      try {
+        definitions = await loadCatalogue(get)
+      } catch {
+        M(
+          "Unable to load the complete measurement catalogue. " +
+          "Check the connection and reopen this panel."
+        )
+        return
+      }
+
+      D(definitions)
       await history()
     })
   }
@@ -768,7 +775,7 @@ const body = {
                 <button
                   type="button"
                   disabled={busy||items.length>=200}
-                  key={d.code+d.revision}
+                  key={JSON.stringify([d.code,d.revision])}
                   onClick={()=>
                     I([...items,{
                       ...d,
