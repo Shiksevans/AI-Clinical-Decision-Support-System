@@ -3,7 +3,114 @@ import { useEffect, useRef, useState } from "react";
 import { UserRound, X, ChevronRight } from "lucide-react";
 import { patientCollection } from "./patientRoute";
 
+type Span = {
+  weeks: number;
+  days: number;
+};
+
+type BirthInfo = {
+  chronological?: {
+    minutes: number | null;
+    hours: number | null;
+    days: number | null;
+    calendar_days: number;
+    calendar_months: number;
+  };
+
+  gestation?: Span | null;
+  corrected?: Span | null;
+  postmenstrual?: Span | null;
+
+  days_to_term?: number | null;
+  estimated_due_date?: string | null;
+  status: string;
+  as_of: string;
+};
+
+function BirthSummary({
+  info,
+}: {
+  info?: BirthInfo | null;
+}) {
+
+  if (!info) return null;
+
+  const a = info.chronological;
+
+  if (!a) {
+    return (
+      <p>
+        Review birth details before calculating age.
+      </p>
+    );
+  }
+
+  const span = (v: Span) =>
+    v.weeks + " weeks, " + v.days + " days";
+
+  return (
+    <div>
+      <p>
+        Age snapshot /{" "}
+        {new Date(info.as_of).toLocaleString()}
+      </p>
+
+      {a.calendar_months < 24 && (
+        <p>
+          {a.minutes === null
+            ? a.calendar_days + " calendar days (date only)"
+            : a.minutes < 60
+            ? a.minutes + " completed minutes"
+            : Number(a.hours) < 48
+            ? a.hours + " completed hours"
+            : a.days + " completed days"}
+        </p>
+      )}
+
+      {info.gestation && (
+        <p>
+          Gestational age at birth /{" "}
+          {span(info.gestation)}
+        </p>
+      )}
+
+      {info.estimated_due_date && (
+        <p>
+          Derived due date /{" "}
+          {info.estimated_due_date}
+        </p>
+      )}
+
+      {info.postmenstrual && (
+        <p>
+          Postmenstrual age /{" "}
+          {span(info.postmenstrual)}
+        </p>
+      )}
+
+      {info.corrected && (
+        <p>
+          Corrected age /{" "}
+          {span(info.corrected)}
+        </p>
+      )}
+
+      {info.days_to_term != null && (
+        <p>
+          Days to 40-week reference /{" "}
+          {info.days_to_term}
+        </p>
+      )}
+
+      {info.status === "birth_time_or_offset_missing" && (
+        <p>Exact elapsed time unavailable.</p>
+      )}
+    </div>
+  );
+}
+
 export type Person = {
+  age_details?: BirthInfo | null;
   first_name: string;
   last_name: string;
   id: string;
@@ -180,6 +287,7 @@ function Profile({ id, close }: { id: string; close: () => void }) {
             <p>
               {p.medical_record_number} · {p.is_active ? "Active" : "Inactive"}
             </p>
+            <BirthSummary info={p.age_details} />
             <Actions
               p={p}
               busy={busy}

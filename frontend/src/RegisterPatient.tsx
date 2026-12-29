@@ -39,7 +39,7 @@ export default function RegisterPatient({
     event.preventDefault();
     if (lock.current || saved || uncertain) return;
     const form = new FormData(event.currentTarget);
-    const body: Record<string, string> = {};
+    const body: Record<string, string | number> = {};
     form.forEach((v, k) => {
       if (String(v).trim()) body[k] = String(v).trim();
     });
@@ -47,6 +47,32 @@ export default function RegisterPatient({
       setError("Enter both names.");
       return;
     }
+    if (
+      body.weeks !== undefined ||
+      body.extra !== undefined
+    ) {
+      if (
+        body.weeks === undefined ||
+        body.extra === undefined
+      ) {
+        setError(
+          "Enter both weeks and extra days, including zero."
+        );
+        return;
+      }
+
+      body.gestational_age_days =
+        Number(body.weeks) * 7 + Number(body.extra);
+
+      delete body.weeks;
+      delete body.extra;
+    }
+
+    if (body.utc_offset_minutes !== undefined) {
+      body.utc_offset_minutes =
+        Number(body.utc_offset_minutes);
+    }
+
     lock.current = true;
     setBusy(true);
     setError("");
@@ -188,6 +214,74 @@ export default function RegisterPatient({
           </fieldset>
           <fieldset disabled={busy}>
             <legend>Clinical details</legend>
+
+            {dob && (
+              <details key={dob} className="wide">
+                <summary>Optional birth details</summary>
+
+                <p>
+                  Leave unknown fields blank.
+                  Changing birth date clears these fields.
+                </p>
+
+                <label>
+                  Local time at birth
+                  <input
+                    name="local_birth_time"
+                    type="time"
+                  />
+                </label>
+
+                <label>
+                  UTC offset at birth
+
+                  <select
+                    name="utc_offset_minutes"
+                    defaultValue=""
+                  >
+                    <option value="">Unknown</option>
+
+                    {Array.from(
+                      { length: 113 },
+                      (_, i) => (i - 56) * 15
+                    ).map((m) => (
+                      <option key={m} value={m}>
+                        UTC{m < 0 ? "-" : "+"}
+                        {String(
+                          Math.floor(Math.abs(m) / 60)
+                        ).padStart(2, "0")}
+                        :
+                        {String(
+                          Math.abs(m) % 60
+                        ).padStart(2, "0")}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label>
+                  Gestational weeks at birth
+
+                  <input
+                    type="number"
+                    min={20}
+                    max={44}
+                    name="weeks"
+                  />
+                </label>
+
+                <label>
+                  Additional days (0 to 6)
+
+                  <input
+                    type="number"
+                    min={0}
+                    max={6}
+                    name="extra"
+                  />
+                </label>
+              </details>
+            )}
             <label>
               Blood group
               <select name="blood_group" defaultValue="">

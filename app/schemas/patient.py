@@ -10,6 +10,11 @@ from pydantic import (
 )
 
 
+from datetime import time
+from pydantic import model_validator
+from app.services.prematurity import perinatal_age
+
+
 class PatientCreate(BaseModel):
     """Validate incoming patient registration data."""
 
@@ -72,6 +77,42 @@ class PatientCreate(BaseModel):
         return value
 
 
+
+    local_birth_time: time | None = None
+
+    utc_offset_minutes: int | None = Field(
+        default=None,
+        strict=True,
+    )
+
+    gestational_age_days: int | None = Field(
+        default=None,
+        strict=True,
+    )
+
+    @model_validator(mode="after")
+    def check_birth(self):
+
+        if (
+            self.local_birth_time is not None
+            and self.utc_offset_minutes is None
+        ):
+            raise ValueError(
+                "Select the UTC offset at birth "
+                "or leave birth time blank."
+            )
+
+        perinatal_age(
+            self.date_of_birth,
+            as_of=datetime.now().astimezone(),
+            local_birth_time=self.local_birth_time,
+            utc_offset_minutes=self.utc_offset_minutes,
+            gestational_age_days=self.gestational_age_days,
+        )
+
+        return self
+
+
 class PatientResponse(BaseModel):
     """Complete patient information."""
 
@@ -86,6 +127,7 @@ class PatientResponse(BaseModel):
 
     date_of_birth: date
     age: int
+    age_details: dict | None = None
     sex: str
 
     phone_number: str | None

@@ -9,6 +9,51 @@ from app.models.patient import Patient
 from app.schemas.patient import PatientCreate
 
 
+from datetime import datetime
+from app.models.birth import BirthDetails
+from app.services.prematurity import perinatal_age
+
+
+BIRTH = {
+    "local_birth_time",
+    "utc_offset_minutes",
+    "gestational_age_days",
+}
+
+
+def with_age(patient, birth):
+
+    if patient is None:
+        return None
+
+    values = {
+        key: getattr(birth, key, None)
+        for key in BIRTH
+    }
+
+    now = datetime.now().astimezone()
+
+    try:
+        info = perinatal_age(
+            patient.date_of_birth,
+            as_of=now,
+            **values,
+        )
+
+    except ValueError:
+        info = {
+            "status": "check_birth_details"
+        }
+
+    patient.age_details = dict(
+        info,
+        **values,
+        as_of=now,
+    )
+
+    return patient
+
+
 def generate_medical_record_number() -> str:
     """Generate a unique medical record number."""
 
@@ -25,11 +70,31 @@ def create_patient(
         medical_record_number=(
             generate_medical_record_number()
         ),
-        **patient_data.model_dump(),
+        **patient_data.model_dump(exclude=BIRTH),
     )
 
     try:
         db.add(patient)
+        db.flush()
+
+        values = patient_data.model_dump(
+            include=BIRTH,
+            exclude_none=True,
+        )
+
+        birth = None
+
+        if values:
+            birth = BirthDetails(
+                patient_id=patient.id,
+                **values,
+            )
+
+            db.add(birth)
+            db.flush()
+
+        with_age(patient, birth)
+
         db.commit()
         db.refresh(patient)
 
@@ -46,7 +111,13 @@ def get_patient_by_id(
 ) -> Patient | None:
     """Retrieve an individual patient by UUID."""
 
-    return db.get(Patient, patient_id)
+    patient = db.get(Patient, patient_id)
+
+    return with_age(
+        patient,
+        db.get(BirthDetails, patient_id)
+        if patient else None,
+    )
 
 
 def get_patients(
