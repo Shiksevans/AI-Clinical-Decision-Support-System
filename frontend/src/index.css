@@ -2172,3 +2172,163 @@ dialog.wl-rec-dialog .wl-rec-reading-head small {
     font-size: 21px;
   }
 }
+
+
+/* WardLight interactive maternity trends */
+
+.wl-maternity .wl-mt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+  min-width: 0;
+  background: #12243a;
+  border: 1px solid #334d68;
+  border-radius: 15px;
+}
+
+.wl-mt-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.wl-maternity .wl-mt-heading > strong {
+  font-size: 16px;
+  color: #edf5ff;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.wl-mt-heading button {
+  border: 1px solid #3a938b;
+  background: #153c44;
+  color: #57e2cb;
+  border-radius: 9px;
+  padding: 10px 15px;
+  min-height: 40px;
+}
+
+.wl-mt label {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  color: #bcd0e4;
+}
+
+.wl-mt select {
+  min-width: 0;
+  width: 100%;
+  min-height: 46px;
+  padding: 12px;
+  border-radius: 10px;
+  color: #eaf4ff;
+  background: #0e1d31;
+  border: 1px solid #38516b;
+  font-size: 14px;
+}
+
+.wl-mt-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+  min-width: 0;
+}
+
+.wl-mt-measurement {
+  font-size: 16px;
+  font-weight: 650;
+  color: #eaf5ff;
+}
+
+.wl-mt-chart {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 0;
+  border: 1px solid #2c445f;
+  border-radius: 13px;
+  background: #0e1c30;
+}
+
+.wl-mt-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.wl-mt-grid > div {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 13px;
+  border-radius: 12px;
+  background: #172e42;
+  border: 1px solid #304a61;
+  min-width: 0;
+}
+
+.wl-maternity .wl-mt-grid strong {
+  font-size: 18px;
+  line-height: 1.4;
+  color: #eef7ff;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.wl-maternity .wl-mt-notice {
+  padding: 13px;
+  background: #183542;
+  border-left: 3px solid #47dac3;
+  border-radius: 9px;
+  color: #c2dfed;
+}
+
+.wl-mt-table {
+  padding: 12px;
+  border: 1px solid #344b65;
+  border-radius: 10px;
+}
+
+.wl-mt-table summary {
+  color: #a7cff2;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.wl-mt-timeline {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.wl-mt-timeline > div {
+  display: grid;
+  gap: 5px;
+  padding: 11px;
+  background: #102036;
+  border-radius: 8px;
+}
+
+.wl-maternity .wl-mt-timeline strong {
+  font-size: 15px;
+  margin: 0;
+}
+
+@media (max-width: 620px) {
+  .wl-mt-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .wl-maternity .wl-mt {
+    padding: 11px;
+  }
+
+  .wl-maternity .wl-mt-grid strong {
+    font-size: 16px;
+  }
+}

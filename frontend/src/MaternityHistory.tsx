@@ -1,3 +1,4 @@
+import MaternityTrends from "./MaternityTrends"
 import { useEffect, useState } from "react"
 
 import {
@@ -470,7 +471,20 @@ export default function MaternityHistory({
             {applied.end || "latest record"}
           </small>
 
-          <HistoryResults
+          <MaternityTrends
+                key={JSON.stringify([
+                  patientId,
+                  episodeId,
+                  selected,
+                  refresh,
+                ])}
+                target={selection.target}
+                label={selection.label}
+                start={applied.start}
+                end={applied.end}
+              />
+
+              <HistoryResults
             key={JSON.stringify([
               patientId,
               episodeId,
