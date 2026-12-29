@@ -27,6 +27,36 @@ type BirthInfo = {
   as_of: string;
 };
 
+
+function profileAge(p: Person) {
+
+  const a = p.age_details?.chronological;
+
+  if (!a || a.calendar_months >= 24) {
+    return p.age === 0
+      ? "Under 1 year"
+      : p.age + " years";
+  }
+
+  if (a.calendar_months >= 1) {
+    return a.calendar_months + " completed months";
+  }
+
+  if (a.minutes == null) {
+    return a.calendar_days + " calendar days (date only)";
+  }
+
+  if (a.minutes < 60) {
+    return a.minutes + " completed minutes";
+  }
+
+  if (a.hours != null && a.hours < 48) {
+    return a.hours + " completed hours";
+  }
+
+  return a.days + " completed days";
+}
+
 function BirthSummary({
   info,
 }: {
@@ -303,7 +333,7 @@ function Profile({ id, close }: { id: string; close: () => void }) {
               <dl>
                 {Object.entries({
                   "Date of birth": p.date_of_birth,
-                  Age: p.age + " years",
+                  Age: profileAge(p),
                   Sex: p.sex,
                   "Blood group": p.blood_group,
                   Phone: p.phone_number,

@@ -398,7 +398,7 @@ function Directory({
                   />
                 </td>
                 <td>{p.medical_record_number}</td>
-                <td>{p.age}</td>
+                <td>{p.age === 0 ? "Under 1 year" : p.age}</td>
                 <td>{p.is_active ? "Active" : "Inactive"}</td>
               </tr>
             ))}

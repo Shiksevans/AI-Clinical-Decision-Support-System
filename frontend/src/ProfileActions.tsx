@@ -360,7 +360,13 @@ export default function Actions({
     <div className="patient-tools">
       {!mode || Object.hasOwn(tabs, mode) ? (
         <>
-          <div className="tool-row"><WardPanel p={p}/>
+          <div className="tool-row">
+<WardPanel p={p}/>
+
+{p.age === 0 && (
+  <WardPanel p={p} neonatal/>
+)}
+
             {(p.is_active
               ? ["Edit patient", "Record observation", "Deactivate"]
               : ["Reactivate"]

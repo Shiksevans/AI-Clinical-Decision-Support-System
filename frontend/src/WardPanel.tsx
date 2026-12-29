@@ -18,7 +18,7 @@ type Row = Def & {
   observed_at:string;
 }
 
-type Panel = {
+type Panel={context?:Record<string,string>;
   id:string;
   patient_id:string;
   setting:string;
@@ -35,8 +35,62 @@ async function get(path:string){
   return r.json()
 }
 
-export default function WardPanel({p}:{
-  p:{id:string;full_name:string;is_active:boolean}
+
+const groups = {
+
+  "Birth and growth":
+    "birth_weight neonatal_weight recumbent_length head_circumference",
+
+  "Vital signs":
+    "heart_rate respiratory_rate body_temperature oxygen_saturation systolic_bp diastolic_bp",
+
+  "Respiratory":
+    "apnoea grunting retractions nasal_flaring respiratory_effort breathing_pattern",
+
+  "Oxygen support":
+    "preductal_spo2 postductal_spo2 supplemental_oxygen oxygen_device oxygen_flow fio2",
+
+  "Apgar documentation":
+    "minutes_after_birth apgar_appearance apgar_pulse apgar_grimace apgar_activity apgar_respiration",
+
+  "Feeding":
+    "feeding_method feeding_tolerance oral_intake enteral_intake emesis",
+
+  "Fluid balance":
+    "iv_intake urine_output stool_output drain_output fluid_balance",
+
+  "Neurological":
+    "neonatal_tone consciousness seizure_activity",
+};
+
+
+function displayUnit(code: string, u: string) {
+
+  if (u === "Cel") return "\u00b0C";
+
+  if (u === "-" || u === "1") return "";
+
+  if (
+    u === "/min" &&
+    [
+      "pulse_rate",
+      "heart_rate",
+      "fetal_heart_rate",
+    ].includes(code)
+  ) {
+    return "bpm";
+  }
+
+  return u;
+}
+
+
+export default function WardPanel({
+  p,
+  neonatal = false,
+}: {
+  p: import("./PatientProfile").Person;
+  neonatal?: boolean;
 }){
   const dialog=useRef<HTMLDialogElement>(null)
   const locked=useRef(false)
@@ -52,7 +106,14 @@ export default function WardPanel({p}:{
   const [panels,H]=useState<Panel[]>([])
   const [points,T]=useState<Row[]>([])
 
-  const base="patients/"+encodeURIComponent(p.id)
+
+const title = neonatal
+  ? "Neonatal observations"
+  : "Ward panels";
+
+const age = p.age_details?.chronological;
+
+const base="patients/"+encodeURIComponent(p.id)
 
   const list=defs.filter(d=>
     (!cat || cat===d.category) &&
@@ -78,7 +139,7 @@ export default function WardPanel({p}:{
   async function history(){
     T([])
     H([])
-    const data=await get(base+"/panels?limit=20")
+    const data=await get(base+"/panels?limit=20"+(neonatal?"&setting=Neonatal":""))
     if(data.patient_id!==p.id) throw Error()
     H(data.panels)
   }
@@ -104,20 +165,18 @@ export default function WardPanel({p}:{
       type="button"
       className="primary"
       onClick={launch}
-    >
-      Ward panels
-    </button>
+    >{title}</button>
 
     <dialog
       className="registration"
       ref={dialog}
-      aria-label="Ward panels"
+      aria-label={title}
       onCancel={e=>{
         if(busy) e.preventDefault()
       }}
     >
       <div className="form-head">
-        <h2>{p.full_name} / Ward panels</h2>
+        <h2>{p.full_name} / {title}</h2>
         <button
           type="button"
           disabled={busy}
@@ -186,9 +245,30 @@ export default function WardPanel({p}:{
 
                 const time=f.get("time")
 
-                const body={
-                  simulation_only:true,
-                  setting:f.get("setting"),
+
+const context: Record<string,string> = {};
+
+if (neonatal) {
+
+  for (const k of [
+    "delivery",
+    "multiple_birth",
+    "birth_order",
+  ]) {
+
+    const v = String(
+      f.get(k) ?? ""
+    ).trim();
+
+    if (v) context[k] = v;
+  }
+}
+
+const body = {
+  simulation_only:true,
+  context,
+  setting:neonatal?"Neonatal":f.get("setting"),
+
                   recorded_by:f.get("by"),
                   observed_at:time
                     ?new Date(String(time)).toISOString()
@@ -255,7 +335,9 @@ export default function WardPanel({p}:{
               <label>
                 Setting
                 <select
-                  name="setting"
+        name="setting"
+        defaultValue={neonatal?"Neonatal":"General ward"}
+        disabled={neonatal}
                   onChange={e=>{
                     C(defs.some(
                       d=>d.category===e.target.value
@@ -297,9 +379,153 @@ export default function WardPanel({p}:{
                 />
               </label>
 
-              <label>
-                Category
-                <select
+
+{neonatal && (
+  <>
+    <div
+      className="wide"
+      style={{
+        border:"1px solid var(--edge)",
+        padding:16,
+        borderRadius:14,
+      }}
+    >
+
+      <h2>Neonatal chart</h2>
+
+      <p>
+        {age
+          ? age.days == null
+            ? age.calendar_days + " calendar days"
+            : age.days + " completed days"
+          : "Age details unavailable"}
+      </p>
+
+      {[
+        [
+          "At birth",
+          p.age_details?.gestation,
+        ],
+        [
+          "Postmenstrual",
+          p.age_details?.postmenstrual,
+        ],
+        [
+          "Corrected",
+          p.age_details?.corrected,
+        ],
+      ].map(([label,v]) =>
+
+        v && typeof v === "object" ? (
+
+          <p key={String(label)}>
+            {String(label)} /{" "}
+            {v.weeks} weeks, {v.days} days
+          </p>
+
+        ) : null
+      )}
+
+      <p>
+        Choose a group to add blank fields.
+        Remove any that do not apply.
+      </p>
+
+      <div className="tool-row">
+
+        {Object.entries(groups).map(
+          ([name,codes]) => (
+
+            <button
+              type="button"
+              key={name}
+              disabled={!defs.length}
+              onClick={() => {
+
+                const selected = codes
+                  .split(" ")
+                  .map(
+                    c => defs.find(d => d.code === c)
+                  );
+
+                if (selected.some(d => !d)) {
+                  M("Catalogue incomplete for " + name);
+                  return;
+                }
+
+                const add = selected.filter(
+                  (d): d is Def =>
+                    !!d &&
+                    !items.some(
+                      i => i.code === d.code
+                    )
+                );
+
+                if (items.length + add.length > 200) {
+                  M("Panel limit reached");
+                  return;
+                }
+
+                I([
+                  ...items,
+                  ...add.map(d => ({
+                    ...d,
+                    key:serial.current++,
+                  })),
+                ]);
+
+                M(
+                  add.length
+                    ? name + " added below"
+                    : "Group already added"
+                );
+              }}
+            >
+              {name}
+            </button>
+          )
+        )}
+
+      </div>
+    </div>
+
+    <details className="wide">
+
+      <summary>
+        Delivery and multiple birth details
+      </summary>
+
+      <label>
+        Delivery description
+        <input
+          name="delivery"
+          maxLength={120}
+        />
+      </label>
+
+      <label>
+        Birth plurality
+        <input
+          name="multiple_birth"
+          placeholder="Singleton, twins, etc."
+          maxLength={120}
+        />
+      </label>
+
+      <label>
+        Birth order
+        <input
+          type="number"
+          min={1}
+          name="birth_order"
+        />
+      </label>
+
+    </details>
+  </>
+)}
+
+<label>Category<select
                   value={cat}
                   onChange={e=>C(e.target.value)}
                 >
@@ -352,15 +578,15 @@ export default function WardPanel({p}:{
                     }])
                   }
                 >
-                  + {d.label} {d.unit==="-"?"":d.unit}
+                  + {d.label} {displayUnit(d.code,d.unit)}
                 </button>
               )}
             </div>
 
-            {items.map(({key,label,kind,unit})=>
+            {items.map(({key,label,kind,unit,code})=>
               <fieldset disabled={busy} key={key}>
                 <legend>
-                  {label} {unit==="-"?"":unit}
+                  {label} {displayUnit(code,unit)}
                 </legend>
 
                 <label>
@@ -439,14 +665,23 @@ export default function WardPanel({p}:{
               {" / "}{x.recorded_by}
             </summary>
 
-            {x.readings.map((r,i)=>
+
+{Object.entries(x.context ?? {}).map(
+  ([k,v]) => (
+    <p key={k}>
+      {k.replaceAll("_"," ")} / {v}
+    </p>
+  )
+)}
+
+{x.readings.map((r,i)=>
               <div key={i}>
                 <p>
                   {r.code} ({r.subject_ref}) /{" "}
                   {r.missing_reason
                     ?"Missing: "+r.missing_reason
                     :r.number_value??r.text_value}
-                  {" "}{r.unit==="-"?"":r.unit}
+                  {" "}{displayUnit(r.code,r.unit)}
                 </p>
 
                 {r.unit!=="-" &&
@@ -489,7 +724,7 @@ export default function WardPanel({p}:{
                   {new Date(v.observed_at).toLocaleString()}
                   {" / "}
                   {v.number_value??v.missing_reason}
-                  {" "}{v.unit}
+                  {" "}{displayUnit(v.code,v.unit)}
                 </p>
 
                 {v.number_value!=null &&
