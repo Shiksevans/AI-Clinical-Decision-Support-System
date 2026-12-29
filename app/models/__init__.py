@@ -20,7 +20,11 @@ from app.models.assessment_context import (
 from app.models.pregnancy import PregnancyEpisode
 
 
+from app.models.fetus import PregnancyFetus
+
+
 __all__ = [
+    "PregnancyFetus",
     "PregnancyEpisode",
     "Patient",
     "ClinicalObservation",
