@@ -1,3 +1,4 @@
+import MaternityRecorder from "./MaternityRecorder"
 import { readableDate, reviewMaternityDates } from "./maternityDates"
 
 import { useEffect, useRef, useState, type FormEvent } from "react"
@@ -555,6 +556,19 @@ export default function Maternity({ p }: { p: Person }) {
           <strong>{age(e)}</strong>
 
         </div>
+
+        {p.is_active &&
+          e.status === "active" &&
+          e.simulation_only &&
+          e.patient_id === p.id && (
+            <MaternityRecorder
+              key={e.id}
+              patientId={p.id}
+              patientName={p.full_name}
+              episodeId={e.id}
+              babies={e.fetuses}
+            />
+          )}
 
         <h4>Fetal identities</h4>
 

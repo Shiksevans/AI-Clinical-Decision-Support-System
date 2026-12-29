@@ -1368,3 +1368,526 @@ button:disabled {
   line-height: 1.55;
   color: #c1d2e5;
 }
+
+
+/* WardLight maternal and individual fetal recording */
+
+.wl-observation-tools {
+  display: grid;
+  gap: 12px;
+  margin: 22px 0;
+  padding: 16px;
+  border: 1px solid #30445b;
+  border-radius: 16px;
+  background: #101e32;
+  min-width: 0;
+}
+
+.wl-observation-tools > h4 {
+  margin: 0;
+  font-size: 17px;
+  color: #f1f7ff;
+}
+
+.wl-rec-subject {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid #2d4d59;
+  border-left: 4px solid #42d8c2;
+  border-radius: 12px;
+  background: #142b3b;
+}
+
+.wl-rec-subject.fetal {
+  background: #19243d;
+  border-color: #384365;
+  border-left-color: #ad9bf5;
+}
+
+.wl-rec-subject small,
+.wl-rec-options small {
+  display: block;
+  margin-top: 5px;
+  color: #a9bbd1;
+  font-size: 12px;
+}
+
+.wl-rec-subject strong {
+  color: #f1f6ff;
+  font-size: 16px;
+}
+
+.wl-rec-subject button {
+  min-height: 42px;
+}
+
+.wl-rec-subject.fetal button {
+  border: 1px solid #8575ca;
+  background: #302d54;
+  color: #e4dcff;
+}
+
+dialog.registration.wl-rec-dialog {
+  width: min(810px, 95vw);
+  max-width: 95vw;
+  max-height: 92dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid #354866;
+  border-radius: 20px;
+  background: #111e32;
+  color: #edf4ff;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+dialog.wl-rec-dialog:not([open]) {
+  display: none;
+}
+
+dialog.wl-rec-dialog[open] {
+  display: block;
+}
+
+.wl-rec-dialog::backdrop {
+  background: rgb(2 9 19 / 82%);
+  backdrop-filter: blur(5px);
+}
+
+.wl-rec-dialog form {
+  display: block;
+  margin: 0;
+  padding: 0;
+}
+
+.wl-rec-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 20px;
+  border-bottom: 1px solid #2a3c53;
+  background: #142338;
+}
+
+.wl-rec-header h2 {
+  margin: 6px 0;
+  font-size: 23px;
+}
+
+.wl-rec-header small {
+  color: #48dcc7;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.wl-rec-body {
+  display: grid;
+  gap: 18px;
+  padding: 20px;
+  min-width: 0;
+}
+
+.wl-rec-dialog .wl-rec-body fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid #32445c;
+  border-radius: 14px;
+  min-width: 0;
+  margin: 0;
+}
+
+.wl-rec-body legend {
+  color: #4cdac5;
+  padding: 0 8px;
+  font-weight: 700;
+}
+
+.wl-rec-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  min-width: 0;
+}
+
+.wl-rec-body label {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  color: #dbe7f5;
+  font-size: 14px;
+}
+
+.wl-rec-body input:not([type="checkbox"]),
+.wl-rec-body textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #344a64;
+  border-radius: 9px;
+  background: #0e1a2c;
+  color: #eff6ff;
+  font: inherit;
+  color-scheme: dark;
+}
+
+.wl-rec-body input:focus,
+.wl-rec-body textarea:focus {
+  outline: 2px solid #44d9c2;
+  outline-offset: 2px;
+}
+
+.wl-rec-wide {
+  grid-column: 1 / -1;
+}
+
+.wl-rec-options {
+  display: grid;
+  gap: 7px;
+  max-height: 250px;
+  overflow-y: auto;
+  padding-right: 5px;
+}
+
+.wl-rec-options button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  text-align: left;
+  background: #17283e;
+  color: #e8f1fc;
+  border: 1px solid #2d425c;
+  border-radius: 10px;
+  white-space: normal;
+}
+
+.wl-rec-options button:hover {
+  background: #1b3948;
+  border-color: #40cbb6;
+}
+
+.wl-rec-options b {
+  color: #4addc7;
+  font-size: 23px;
+}
+
+.wl-rec-reading {
+  background: #14263a;
+}
+
+.wl-rec-reading-head,
+.wl-rec-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.wl-rec-body .wl-rec-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.wl-rec-check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #47d9c4;
+}
+
+.wl-rec-body details {
+  padding: 10px;
+  border: 1px solid #344861;
+  border-radius: 10px;
+}
+
+.wl-rec-body details[open] summary {
+  margin-bottom: 14px;
+}
+
+.wl-rec-notice,
+.wl-rec-success,
+.wl-rec-error {
+  padding: 14px;
+  border: 1px solid #285e60;
+  border-left: 4px solid #42dbc4;
+  border-radius: 12px;
+  background: #14313e;
+  color: #d9f8f0;
+}
+
+.wl-rec-error {
+  color: #ffd4d4;
+  background: #381f2c;
+  border-color: #a5495b;
+}
+
+.wl-rec-footer {
+  border-top: 1px solid #34455e;
+  padding-top: 16px;
+}
+
+.wl-rec-footer button {
+  min-height: 44px;
+}
+
+@media (max-width: 620px) {
+  .wl-rec-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wl-rec-subject {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .wl-rec-subject button,
+  .wl-rec-footer button {
+    width: 100%;
+  }
+
+  .wl-rec-body {
+    padding: 13px;
+  }
+
+  .wl-observation-tools {
+    padding: 12px;
+  }
+
+  .wl-rec-header {
+    padding: 15px;
+  }
+}
+
+/* WardLight maternity measurement layout correction */
+
+dialog.wl-rec-dialog .wl-rec-options {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+  min-width: 0;
+  max-height: min(400px, 45dvh);
+  padding: 3px 8px 5px 2px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #4a647e #112034;
+}
+
+dialog.wl-rec-dialog .wl-rec-options > button {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: auto;
+  min-height: 72px;
+  max-height: none;
+  min-width: 0;
+  padding: 13px 15px;
+  gap: 15px;
+  margin: 0;
+  box-sizing: border-box;
+  border: 1px solid #30455f;
+  border-radius: 12px;
+  background: #17283e;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.45;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+dialog.wl-rec-dialog .wl-rec-options > button > span {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+dialog.wl-rec-dialog .wl-rec-options button strong {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 650;
+  letter-spacing: normal;
+  color: #edf5ff;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+dialog.wl-rec-dialog .wl-rec-options button small {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 400;
+  color: #a6bdd5;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+dialog.wl-rec-dialog .wl-rec-options button > b {
+  display: inline-flex;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid #316b6b;
+  background: #153d43;
+  color: #50e1c9;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+dialog.wl-rec-dialog .wl-rec-options > button:hover {
+  background: #1a3746;
+  border-color: #42d9c1;
+}
+
+dialog.wl-rec-dialog .wl-rec-options > button:hover > b {
+  background: #46dac3;
+  color: #092c30;
+}
+
+dialog.wl-rec-dialog .wl-rec-options > button:focus-visible {
+  outline: 2px solid #4adbc6;
+  outline-offset: 1px;
+}
+
+dialog.wl-rec-dialog .wl-rec-notice strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+  margin: 0 0 7px;
+}
+
+dialog.wl-rec-dialog .wl-rec-notice p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #b8d0dd;
+}
+
+dialog.wl-rec-dialog .wl-rec-body h3 {
+  margin: 4px 0;
+  font-size: 17px;
+  line-height: 1.4;
+  color: #eef5ff;
+}
+
+dialog.wl-rec-dialog .wl-rec-body legend {
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 650;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+dialog.wl-rec-dialog .wl-rec-header h2 {
+  font-size: 21px;
+  margin: 5px 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+dialog.wl-rec-dialog .wl-rec-reading-head small {
+  font-size: 13px;
+  color: #b2c9df;
+  line-height: 1.5;
+}
+
+.wl-observation-tools .wl-rec-subject strong {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.wl-observation-tools .wl-rec-subject small {
+  display: block;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.wl-observation-tools > h4 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.wl-observation-tools > p {
+  margin: 0;
+  color: #a9bfd5;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+@media (max-width: 620px) {
+  dialog.wl-rec-dialog .wl-rec-options {
+    max-height: min(340px, 42dvh);
+    gap: 8px;
+    padding-right: 5px;
+  }
+
+  dialog.wl-rec-dialog .wl-rec-options > button {
+    min-height: 70px;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  dialog.wl-rec-dialog .wl-rec-options button strong {
+    font-size: 14px;
+  }
+
+  dialog.wl-rec-dialog .wl-rec-options button small {
+    font-size: 12px;
+  }
+
+  dialog.wl-rec-dialog .wl-rec-options button > b {
+    flex-basis: 28px;
+    width: 28px;
+    height: 28px;
+    font-size: 18px;
+  }
+}
