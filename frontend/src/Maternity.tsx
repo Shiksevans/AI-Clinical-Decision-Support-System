@@ -1,3 +1,4 @@
+import MaternityHistory from "./MaternityHistory"
 import MaternityRecorder from "./MaternityRecorder"
 import { readableDate, reviewMaternityDates } from "./maternityDates"
 
@@ -569,6 +570,15 @@ export default function Maternity({ p }: { p: Person }) {
               babies={e.fetuses}
             />
           )}
+
+        {e.simulation_only && e.patient_id === p.id && (
+          <MaternityHistory
+            key={"history-" + e.id}
+            patientId={p.id}
+            episodeId={e.id}
+            babies={e.fetuses}
+          />
+        )}
 
         <h4>Fetal identities</h4>
 
