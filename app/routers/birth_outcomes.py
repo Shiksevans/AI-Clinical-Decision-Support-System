@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.routers.newborns import router as newborn_router
 from app.schemas.birth_outcomes import OutcomeInput, OutcomeList, OutcomeView
 from app.services.birth_outcomes import current_outcomes, record_outcome
 from app.services.delivery_registration import DeliveryRegistrationError
@@ -45,3 +46,5 @@ def list_birth_outcomes(patient_id: UUID, episode_id: UUID, delivery_id: UUID,
         return OutcomeList(delivery_id=delivery_id, outcomes=rows)
     except DeliveryRegistrationError as exc:
         raise HTTPException(exc.status_code, detail={"code": exc.code}) from exc
+
+router.include_router(newborn_router)

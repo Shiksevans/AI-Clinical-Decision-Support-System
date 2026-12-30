@@ -1,3 +1,4 @@
+import PostpartumMonitor from "./PostpartumMonitor"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import "./DeliveryDashboard.css"
 
@@ -39,6 +40,7 @@ function errorText(e:unknown) {
 
 export default function DeliveryDashboard(props:Props) {
   const [open,setOpen]=useState(false)
+  const [reviewing,setReviewing]=useState(false)
   const [busy,setBusy]=useState(false)
   const [version,setVersion]=useState(0)
   const [notice,setNotice]=useState("")
@@ -48,9 +50,11 @@ export default function DeliveryDashboard(props:Props) {
   }
   return <section className="wl-del">
     <header><div><small>MATERNITY · SIMULATION</small><h4>Delivery &amp; birth outcomes</h4></div>
-      <button type="button" disabled={busy} aria-expanded={open} onClick={()=>{setOpen(!open);setNotice("")}}>
+      <button type="button" disabled={busy} aria-expanded={open} onClick={()=>{setOpen(!open);setReviewing(false);setNotice("")}}>
         {open?"Close delivery":"Open delivery"}</button></header>
-    {open && <Panel key={JSON.stringify([props.patientId,props.episodeId,version])} {...props}
+    {open&&<button type="button" disabled={busy} onClick={()=>{setReviewing(!reviewing);setNotice("")}}>{reviewing?"Back to delivery":"Corrections and history"}</button>}
+    {open&&reviewing&&<ReviewPanel {...props} setBusy={setBusy} busy={busy} close={()=>{setReviewing(false);refresh("Correction recorded. Open corrections and history to review.")}}/>}
+    {open && !reviewing && <Panel key={JSON.stringify([props.patientId,props.episodeId,version])} {...props}
       busy={busy} setBusy={setBusy} refresh={refresh} notice={notice}/>}
   </section>
 }
@@ -162,8 +166,13 @@ function Panel({patientId,episodeId,babies,count,writable,busy,setBusy,refresh,n
         return <article key={o.id}><strong>Birth #{o.birth_order} · {b?label(b):"Check fetal identity"}</strong>
           <div>{stamp(o.birth_at)} · {o.outcome_code||"Outcome missing"}</div>
           <div>{o.delivery_method_code||"Method not recorded"} · {o.birth_weight_g?o.birth_weight_g+" g":"Weight not recorded"}</div>
-          <small>Recorded by {o.recorded_by}</small></article>
+          <small>Recorded by {o.recorded_by}</small>
+          {step===4&&b&&o.outcome_code==="live_birth"&&<NewbornCard row={o} baby={b} path={path} writable={writable&&b.status==="active"}/> }
+          </article>
       })}
+      {d?.status==="completed" && d.completed_at &&
+        <PostpartumMonitor key={path} path={path} patient={patientId} episode={episodeId}
+          delivery={d.id} writable={writable} lock={setBusy}/>}
       {!writable&&<p>Read-only episode</p>}
       {step===2&&!matched&&<p>Check the documented fetal count and registered identities below before recording outcomes.</p>}
       {step===2&&matched&&!available.length&&<p>Review the existing outcomes and fetal statuses before completion.</p>}
@@ -180,7 +189,7 @@ function Panel({patientId,episodeId,babies,count,writable,busy,setBusy,refresh,n
             {step>0&&<label className="wd-all">{["","Start","Birth","Completion"][step]} time (EAT)
               <input type="datetime-local" name="time" defaultValue={initialTime} required/></label>}
             {step===2&&<>
-              <label>Outcome code<input name="code" required maxLength={60}/></label>
+              <label>Outcome code<input name="code" required maxLength={60}/><small>For a simulated live birth, enter live_birth to enable registration after completion.</small></label>
               <label>Method code (optional)<input name="method" maxLength={60}/></label>
               <label>Birth weight (g, optional)<input name="weight" type="number" min="0.01" max="99999999.99" step="0.01"/></label>
             </>}
@@ -196,6 +205,203 @@ function Panel({patientId,episodeId,babies,count,writable,busy,setBusy,refresh,n
           <button type="button" className="wd-main" disabled={busy} onClick={save}>{busy?"Saving…":"Confirm and save"}</button>
         </div>}
       </>}
+    </>}
+    {error&&<p role="alert">{error}</p>}
+  </div>
+}
+
+type ChildProfile = {
+  id:string; first_name:string; last_name:string; medical_record_number:string
+  sex:string; date_of_birth:string; is_active:boolean
+  local_birth_time:string|null; utc_offset_minutes:number|null
+}
+function NewbornCard({row,baby,path,writable}:{row:Outcome;baby:Baby;path:string;writable:boolean}) {
+  const url=path+"/outcomes/"+encodeURIComponent(row.id)+"/newborn"
+  const [state,setState]=useState<{profile:ChildProfile|null;history:boolean}>()
+  const [revision,reload]=useState(0)
+  const [editing,edit]=useState(false)
+  const [error,fail]=useState("")
+  const [pending,review]=useState<{key:string;body:Record<string,string>} | null>(null)
+  const [busy,lock]=useState(false)
+  const saving=useRef(false)
+  function refresh(){
+    setState(undefined)
+    fail("")
+    edit(false)
+    review(null)
+    reload(n=>n+1)
+  }
+  useEffect(()=>{
+    const controller=new AbortController()
+    request(url,{signal:controller.signal}).then(x=>{
+      if(controller.signal.aborted)return
+      if(x.simulation_only!==true||x.maternal_patient_id!==row.patient_id||
+        x.pregnancy_id!==row.pregnancy_id||x.delivery_id!==row.delivery_id||
+        x.birth_outcome_id!==row.id||x.fetus_id!==baby.id||typeof x.history!=="boolean"||
+        (x.profile!==null&&(!x.profile?.id||!x.history)))throw new Error("Newborn identity mismatch.")
+      setState(x)
+    }).catch(e=>{if(!controller.signal.aborted)fail(errorText(e))})
+    return ()=>controller.abort()
+  },[url,revision,row,baby.id])
+  function prepare(event:FormEvent<HTMLFormElement>){
+    event.preventDefault()
+    if(pending||busy||!writable)return
+    const form=new FormData(event.currentTarget)
+    const body:Record<string,string>={}
+    for(const name of ["first_name","last_name","sex","linked_by"]){
+      body[name]=String(form.get(name)??"").trim()
+      if(!body[name])return fail("Complete all newborn fields.")
+    }
+    fail("")
+    review({key:crypto.randomUUID(),body})
+  }
+  async function save(){
+    if(!pending||saving.current||!writable)return
+    saving.current=true
+    lock(true)
+    fail("")
+    try{
+      const x=await request(url,{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":pending.key},
+        body:JSON.stringify({...pending.body,simulation_only:true,fetus_id:baby.id})})
+      if(x.simulation_only!==true||x.maternal_patient_id!==row.patient_id||
+         x.birth_outcome_id!==row.id||!x.newborn_patient_id)throw new Error("Check newborn identity before retrying.")
+      refresh()
+    }catch(e){fail(errorText(e))}
+    finally{saving.current=false;lock(false)}
+  }
+  const child=state?.profile
+  return <div className="wd-review">
+    <strong>Newborn · {label(baby)}</strong>
+    {!state&&!error&&<p role="status">Checking registration…</p>}
+    {child?<><h4>{child.first_name} {child.last_name}</h4>
+      <div className="wd-meta"><span>Medical record<b>{child.medical_record_number}</b></span>
+      <span>Sex<b>{child.sex}</b></span><span>Date of birth<b>{child.date_of_birth}</b></span>
+      <span>Birth time<b>{child.local_birth_time&&child.utc_offset_minutes===180?child.local_birth_time+" EAT":"Unavailable in EAT"}</b></span></div>
+      <small>{child.is_active?"Active":"Inactive"} · Simulation only</small></>:
+      state?.history?<p>Previous link corrected. Review history before linking again.</p>:
+      state&&(!writable?<p>Registration unavailable for this profile.</p>:!editing?
+        <button type="button" onClick={()=>edit(true)}>Register newborn</button>:
+        <form onSubmit={prepare}>
+          <fieldset disabled={!!pending||busy}><legend>Simulated newborn</legend>
+            <label>First name<input required name="first_name" maxLength={100}/></label>
+            <label>Last name<input required name="last_name" maxLength={100}/></label>
+            <label>Sex<select required name="sex" defaultValue=""><option value="">Select</option>
+              <option>Female</option><option>Male</option><option>Unknown</option></select></label>
+            <label>Linked by<input required name="linked_by" maxLength={120}/></label>
+            <button type="button" onClick={refresh}>Cancel</button>
+            <button className="wd-main" type="submit">Review newborn</button>
+          </fieldset>
+          {pending&&<div><p>Birth #{row.birth_order} · {label(baby)} · {stamp(row.birth_at)}</p>
+            <p>{pending.body.first_name} {pending.body.last_name} · {pending.body.sex} · Linked by {pending.body.linked_by}</p>
+            <button type="button" disabled={busy} onClick={()=>{review(null);fail("")}}>Edit newborn</button>
+            <button type="button" className="wd-main" disabled={busy} onClick={save}>Confirm registration</button></div>}
+        </form>)}
+    {error&&<div role="alert">{error} <button type="button" onClick={refresh}>Reload profile</button></div>}
+  </div>
+}
+
+type ReviewDelivery = {
+  id:string; status:string
+  targets:{id:string;fetus_id:string;birth_order:number;link_id:string|null}[]
+  records:{record_type:string;record_id:string;fetus_id:string|null;corrected_at:string;corrected_by:string;reason:string}[]
+}
+type Choice = {scope:"delivery"|"outcome"|"link"; description:string; outcome_id?:string; link_id?:string}
+function ReviewPanel({patientId,episodeId,babies,writable,setBusy,busy,close}:Props & {
+  busy:boolean;setBusy:(v:boolean)=>void;close:()=>void
+}){
+  const base="/api/patients/"+encodeURIComponent(patientId)+"/pregnancies/"+encodeURIComponent(episodeId)+"/deliveries"
+  const [items,show]=useState<ReviewDelivery[]>()
+  const [selected,select]=useState<{id:string;choice:Choice}>()
+  const [reason,explain]=useState("")
+  const [error,fail]=useState("")
+  const token=useRef("")
+  const active=useRef(false)
+  function subject(id:string){
+    const baby=babies.find(b=>b.id===id&&b.pregnancy_id===episodeId)
+    return baby?label(baby):"Fetus "+id
+  }
+  async function run(event:FormEvent<HTMLFormElement>){
+    event.preventDefault()
+    if(active.current)return
+    const fields=new FormData(event.currentTarget)
+    if(!items){
+      token.current=String(fields.get("token")??"").trim()
+      event.currentTarget.reset()
+    }
+    if(!token.current)return fail("Enter the simulation reviewer token.")
+    active.current=true
+    setBusy(true)
+    fail("")
+    try{
+      const headers={Authorization:"Bearer "+token.current,"Content-Type":"application/json"}
+      if(!items){
+        const result=await request(base+"/review",{headers})
+        if(result.patient_id!==patientId||result.pregnancy_id!==episodeId||result.simulation_only!==true||
+          !Array.isArray(result.deliveries))throw new Error("Review scope mismatch.")
+        show(result.deliveries)
+        return
+      }
+      if(!writable||!selected||!reason.trim()||fields.get("confirmation")!=="on")return fail("Check the reason and confirmation.")
+      const {scope,outcome_id,link_id}=selected.choice
+      const result=await request(base+"/"+encodeURIComponent(selected.id)+"/corrections",{
+        method:"POST",headers,body:JSON.stringify({scope,outcome_id,link_id,reason:reason.trim(),confirm_delivery_id:selected.id})})
+      if(result.delivery_id!==selected.id||result.scope!==scope||result.simulation_only!==true)throw new Error("Check correction history.")
+      token.current=""
+      close()
+    }catch(e){
+      token.current=""
+      show(undefined)
+      select(undefined)
+      explain("")
+      const message=errorText(e)
+      fail(message.includes("(503)")?"Simulation reviewer disabled on the server.":message.includes("(401)")?"Reviewer token rejected.":
+        message+" Unlock again to verify current history before retrying.")
+    }finally{active.current=false;setBusy(false)}
+  }
+  return <div className="wd-panel">
+    <strong>Restricted review · Simulation only</strong>
+    {!items?<form onSubmit={run} autoComplete="off"><fieldset disabled={busy}>
+      <label className="wd-all">Reviewer token<input name="token" type="password" autoComplete="off" required/></label>
+      <button type="submit" className="wd-main">Unlock history</button>
+    </fieldset></form>:<>
+      <button type="button" disabled={busy} onClick={()=>{token.current="";show(undefined);select(undefined);explain("");fail("")}}>Lock review</button>
+      {!items.length&&<p>No deliveries recorded for this pregnancy.</p>}
+      {items.map(d=>{
+        const choices:Choice[]=[]
+        for(const t of d.targets){
+          const name="Birth #"+t.birth_order+" · "+subject(t.fetus_id)
+          if(t.link_id)choices.push({scope:"link",description:"Newborn link only · "+name,outcome_id:t.id,link_id:t.link_id})
+          if(d.status==="in_progress")choices.push({scope:"outcome",description:"Outcome and any linked record · "+name,outcome_id:t.id})
+        }
+        choices.push({scope:"delivery",description:"Entire delivery and all current outcomes and links"})
+        return <article key={d.id}>
+          <strong>{d.status.replaceAll("_"," ")} · {d.id}</strong>
+          {d.targets.map(t=><p key={t.id}>Birth #{t.birth_order} · {subject(t.fetus_id)} · {t.link_id?"Linked":"No current link"}</p>)}
+          <h4>Correction history ({d.records.length})</h4>
+          {d.records.map(r=><div className="wd-review" key={r.record_type+r.record_id}>
+            <strong>{r.record_type} {r.fetus_id&&subject(r.fetus_id)}</strong>
+            <div>{stamp(r.corrected_at)} · {r.corrected_by}</div><p>{r.reason}</p><small>{r.record_id}</small>
+          </div>)}
+          {d.status==="entered_in_error" &&
+            <PostpartumMonitor key={d.id} path={base+"/"+encodeURIComponent(d.id)}
+              patient={patientId} episode={episodeId} delivery={d.id} writable={false} archive/>}
+          {writable&&["draft","in_progress","completed"].includes(d.status)&&!selected&&
+            choices.map(c=><button type="button" key={c.scope+c.outcome_id} onClick={()=>{select({id:d.id,choice:c});fail("")}}>{c.description}</button>)}
+          {selected?.id===d.id&&<form onSubmit={run}>
+            <fieldset disabled={busy}>
+              <legend>Mark as entered in error</legend>
+              <div className="wd-all">{selected.choice.description}
+                <p>History remains. Newborn patients remain registered. This screen cannot undo the correction or relink a corrected newborn.</p>
+                {selected.choice.scope==="delivery"&&<p>This includes both twins when present and any records added before confirmation.</p>}
+              </div>
+              <label className="wd-all">Correction reason<textarea required maxLength={4000} value={reason} onChange={e=>explain(e.target.value)}/></label>
+              <label className="wd-all"><input type="checkbox" name="confirmation" required/>I confirm this scope and its consequences.</label>
+              <button type="button" onClick={()=>{select(undefined);explain("");fail("")}}>Cancel</button>
+              <button type="submit" disabled={!reason.trim()}>Confirm correction</button>
+            </fieldset>
+          </form>}
+        </article>
+      })}
     </>}
     {error&&<p role="alert">{error}</p>}
   </div>

@@ -355,3 +355,7 @@ def maternity_observation_detail(
     )
 
 router.include_router(delivery_router)
+
+# Simulation-only postpartum observations.
+from app.routers.postpartum import router as postpartum_router
+router.include_router(postpartum_router)

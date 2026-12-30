@@ -58,3 +58,6 @@ from app.models.delivery import (
     DeliveryEpisode,
     NewbornLink,
 )
+
+# Permanent postpartum observation linkage.
+from app.models.postpartum import PostpartumLink
