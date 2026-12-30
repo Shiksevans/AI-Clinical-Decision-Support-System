@@ -19,3 +19,11 @@ Simulation only. Admission starts a care history for one current newborn registr
 Correct the latest active entry by giving a reason, then enter its replacement. Earlier errors require reversing later entries in order. History retains all versions. Discharge reports include active entries only. A corrected newborn link cannot be used for current care. Recorder names are self-reported. This is not a clinical authorization or appointment system.
 
 Revision nc228124e001 adds neonatal_care. API validation and row locks enforce event sequence and ownership. Database triggers reject edits and deletes. Downgrade requires an empty table. The installer migrates temporary clusters only.
+
+## Maternal recovery and family overview
+
+For a completed simulation delivery, open postpartum monitoring. Use the observation form for maternal pulse, uterine tone, vaginal bleeding and lochia. Start postnatal care to document the location. Enter recovery and breastfeeding support notes, transfers and a discharge plan with an optional follow-up time. Times are in East Africa Time. No appointments or reminders are sent.
+
+The family snapshot shows each current live birth by birth order. Reload care after newborn changes. Each person's discharge is independent. The maternal PDF includes active care notes and plans only. Observation charts and newborn records stay separate. Correct the latest active entry with a reason before replacing it. Original entries remain in the audit trail. Invalidated deliveries are read-only.
+
+Revision mp228124e101 adds maternal_care. The application database needs this revision before use. The installer runs migrations on isolated clusters only. The API enforces workflow transitions. Database triggers prevent ordinary edits and deletes. Self-reported recorder names are not authenticated identities.

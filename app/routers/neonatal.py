@@ -280,3 +280,82 @@ def append_care(patient_id:UUID,episode_id:UUID,delivery_id:UUID,outcome_id:UUID
     except sa.exc.IntegrityError as exc:
         raise HTTPException(409,"Care entry rejected") from exc
     return dict(id=key,child_id=child_id,outcome_id=outcome_id,simulation_only=True)
+
+
+from app.models.neonatal import maternal_events
+
+MATERNAL = "/{episode_id}/deliveries/{delivery_id}/postpartum/care"
+
+
+def maternal_owner(db, patient_id, episode_id, delivery_id, writing):
+    d,p=DeliveryEpisode.__table__,Patient.__table__
+    stmt=sa.select(d.c.completed_at,d.c.status,p.c.is_active).select_from(
+        d.join(p,d.c.patient_id==p.c.id)).where(
+        d.c.patient_id==patient_id,d.c.pregnancy_id==episode_id,d.c.id==delivery_id,
+        d.c.simulation_only,d.c.completed_at.is_not(None))
+    row=db.execute(stmt.with_for_update() if writing else stmt).one_or_none()
+    if not row or row.status not in ("completed","entered_in_error"):
+        raise HTTPException(404,"Completed simulated delivery unavailable")
+    if writing and (not row.is_active or row.status!="completed"):
+        raise HTTPException(409,"Historical or inactive record")
+    return row
+
+
+def maternal_rows(db,delivery_id):
+    return [dict(r) for r in db.execute(sa.select(maternal_events).where(
+        maternal_events.c.delivery_id==delivery_id).order_by(maternal_events.c.seq)).mappings()]
+
+
+def family_snapshot(db,patient_id,episode_id,delivery_id):
+    o,l=BirthOutcome.__table__,NewbornLink.__table__
+    query=sa.select(o.c.birth_order,l.c.id.label("registration")).select_from(
+        o.outerjoin(l,sa.and_(l.c.birth_outcome_id==o.c.id,l.c.record_status=="current",
+                             l.c.maternal_patient_id==patient_id,l.c.simulation_only))).where(
+        o.c.patient_id==patient_id,o.c.pregnancy_id==episode_id,o.c.delivery_id==delivery_id,
+        o.c.simulation_only,o.c.record_status=="current",o.c.outcome_code=="live_birth").order_by(o.c.birth_order)
+    children=[]
+    for row in db.execute(query):
+        status="unregistered"
+        if row.registration:
+            status,_,_=care_state(care_rows(db,row.registration))
+        children.append(dict(order=row.birth_order,status=status))
+    return children
+
+
+@router.get(MATERNAL)
+def maternal_history(patient_id:UUID,episode_id:UUID,delivery_id:UUID,response:Response,
+                     db:Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    parent=maternal_owner(db,patient_id,episode_id,delivery_id,False)
+    events=maternal_rows(db,delivery_id)
+    status,location,last=care_state(events)
+    historical=parent.status!="completed"
+    return dict(patient_id=patient_id,pregnancy_id=episode_id,delivery_id=delivery_id,
+                historical=historical,simulation_only=True,status=status,location=location,
+                children=[] if historical else family_snapshot(db,patient_id,episode_id,delivery_id),
+                version=len(events),items=events,last=last)
+
+
+@router.post(MATERNAL,status_code=201)
+def maternal_append(patient_id:UUID,episode_id:UUID,delivery_id:UUID,payload:CareEntry,
+                    response:Response,key:UUID=Header(alias="Idempotency-Key"),db:Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    if not key.int:
+        raise HTTPException(422,"Missing request identity")
+    try:
+        with db.begin():
+            parent=maternal_owner(db,patient_id,episode_id,delivery_id,True)
+            events=maternal_rows(db,delivery_id)
+            values=dict(id=key,delivery_id=delivery_id,seq=payload.expected_version+1,
+                        **payload.model_dump(exclude={"expected_version"}))
+            old=next((e for e in events if e["id"]==key),None)
+            if old:
+                if old!=values:
+                    raise HTTPException(409,"Request identity conflict")
+                response.status_code=200
+            else:
+                check_event(events,payload,parent.completed_at,datetime.now(timezone.utc))
+                db.execute(maternal_events.insert().values(**values))
+    except sa.exc.IntegrityError as exc:
+        raise HTTPException(409,"Care entry rejected") from exc
+    return dict(id=key,patient_id=patient_id,pregnancy_id=episode_id,delivery_id=delivery_id,simulation_only=True)

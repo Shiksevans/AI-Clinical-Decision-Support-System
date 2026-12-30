@@ -158,6 +158,44 @@ def run_neonatal(engine, directory, browser=None):
                 else:
                     raise AssertionError("Care history changed")
         print("PASS | Admission, transfers, follow-up, corrections, twin isolation and immutable care history")
+        maternal=f"/patients/{p}/pregnancies/{e}/deliveries/{d}/postpartum/care"
+        expect(client.get(maternal.replace(str(p),str(uuid4()))),404)
+        expect(client.get(maternal.replace(str(e),str(uuid4()))),404)
+        expect(client.get(maternal.replace(str(d),str(uuid4()))),404)
+        states=expect(client.get(maternal),200)
+        assert states["version"]==0 and states["children"]==[{"order":1,"status":"discharged"},{"order":2,"status":"admitted"}]
+        initial=entry("admit",0,location="Postnatal ward")
+        request_id=uuid4()
+        expect(post(maternal,dict(initial,at_time=birth.isoformat())),422)
+        expect(post(maternal,dict(initial,simulation_only=False)),422)
+        expect(post(maternal,entry("discharge",0,location="Home")),409)
+        expect(post(maternal,initial,request_id),201)
+        expect(post(maternal,initial,request_id),200)
+        expect(post(maternal,dict(initial,notes="Conflict"),request_id),409)
+        expect(post(maternal,entry("care",0)),409)
+        expect(post(maternal,dict(entry("care",1,feeding="Support documented"),notes="Recovery record")),201)
+        expect(post(maternal,entry("transfer",2,location="Recovery suite")),201)
+        leave=entry("discharge",3,location="Home",follow_up=(now+timedelta(days=3)).isoformat())
+        expect(post(maternal,dict(leave,follow_up=birth.isoformat())),422)
+        prior=expect(post(maternal,dict(leave,notes="Superseded plan")),201)["id"]
+        expect(post(maternal,entry("care",4)),409)
+        expect(post(maternal,entry("void",4,target=str(request_id))),409)
+        expect(post(maternal,dict(entry("void",4,target=prior),notes="Incorrect plan")),201)
+        assert expect(client.get(maternal),200)["location"]=="Recovery suite"
+        expect(post(maternal,dict(leave,expected_version=5,notes="Updated maternal plan")),201)
+        final=expect(client.get(maternal),200)
+        assert final["version"]==6 and final["status"]=="discharged" and final["children"]==states["children"]
+        from app.models.neonatal import maternal_events
+        with engine.begin() as conn:
+            for stmt in [maternal_events.delete(),maternal_events.update().values(notes="Edited")]:
+                try:
+                    with conn.begin_nested():
+                        conn.execute(stmt)
+                except sa.exc.IntegrityError as exc:
+                    assert exc.orig.sqlstate=="23514"
+                else:
+                    raise AssertionError("Maternal history changed")
+        print("PASS | Maternal ownership, recovery, transfers, family status, retries and corrections")
         if browser is not None:
             browser(client,p,e,babies,children,outcomes)
 
@@ -172,6 +210,9 @@ def run_neonatal(engine, directory, browser=None):
                 corrected_by='Simulation reviewer',reason='Neonatal history test')
         expect(post(a,panel),404)
         expect(client.get(b),404)
+        archived=expect(client.get(maternal),200)
+        assert archived["historical"] and archived["version"]==6 and archived["children"]==[]
+        expect(post(maternal,entry("care",6)),409)
         expect(client.get(ca),404)
         expect(post(cb,entry("care",1)),404)
         with engine.connect() as c:

@@ -1,3 +1,4 @@
+import CarePanel from "./NeonatalCare"
 import {useEffect,useRef,useState} from "react"
 import "./PostpartumMonitor.css"
 
@@ -146,6 +147,8 @@ export default function PostpartumMonitor({path,patient,episode,delivery,writabl
             <button type="button" disabled={busy} onClick={()=>review(undefined)}>Edit</button>
             <button type="button" disabled={busy} onClick={save}>{busy?"Saving…":"Confirm and save"}</button></div></div>}
         </details>}
+        <CarePanel key={path} url={path+"/postpartum/care"} maternal={{patient,episode,delivery}}
+          writable={!!allowed&&!busy&&!pending}/>
         <h4>Observation history · {rows.length}</h4>
         <div className="ppbar">
           <label>From<input type="date" value={from} onChange={e=>{start(e.target.value);go(0)}}/></label>
