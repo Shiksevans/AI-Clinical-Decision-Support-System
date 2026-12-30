@@ -58,7 +58,7 @@ def run_neonatal(engine, directory, browser=None):
         assert children[0]!=children[1]
         key=uuid4()
         panel=dict(recorded_by='Synthetic',observed_at=(birth+timedelta(minutes=10)).isoformat(),
-                   simulation_only=True,readings=dict(heart_rate=120,oxygen_saturation=96,feeding_method='Synthetic'))
+                   simulation_only=True,readings=dict(heart_rate=120,oxygen_saturation=96,feeding_method='Synthetic',neonatal_weight=3000,recumbent_length=49,head_circumference=34,oral_intake=12,urine_output=0))
         assert expect(post(a,panel,key),201)['created']
         assert not expect(post(a,panel,key),200)['created']
         expect(post(a,dict(panel,readings={'heart_rate':110}),key),409)
@@ -74,16 +74,23 @@ def run_neonatal(engine, directory, browser=None):
                          {'maternal_pulse':88},{'neonatal_weight':-1}]:
             expect(post(a,dict(panel,readings=readings)),422)
         result=expect(client.get(a),200)
-        assert len(result['fields'])==14 and len(result['items'])==1
+        assert len(result['fields'])==19 and len(result['items'])==1
         assert result['items'][0]['readings']['heart_rate']['value']==120
         print('PASS | Validation and history')
         for i in range(10):
-            expect(post(a,dict(panel,observed_at=(birth+timedelta(minutes=11+i)).isoformat(),readings={'heart_rate':i})),201)
+            expect(post(a,dict(panel,observed_at=(birth+timedelta(minutes=11+i)).isoformat(),readings={'heart_rate':i,**(dict(neonatal_weight=3150,recumbent_length=50,head_circumference=35,oral_intake=8,stool_output=0,breastfeeding_duration=6) if i==9 else {})})),201)
         first=expect(client.get(a),200)
         second=expect(client.get(a+'?page=2'),200)
         assert first['more'] and len(first['items'])==10 and second['items'][0]['id']==str(key)
         assert first['items'][-1]['readings']['heart_rate']['value']==0
-        expect(post(b,panel),201)
+        expect(post(b,dict(panel,readings=dict(neonatal_weight=2700,enteral_intake=9))),201)
+        for code in ("oral_intake","enteral_intake","urine_output","stool_output","breastfeeding_duration"):
+            for bad in (-1,True,"10"):
+                expect(post(a,dict(panel,readings={code:bad})),422)
+        assert first["items"][0]["readings"]["neonatal_weight"]["value"]==3150
+        assert second["items"][0]["readings"]["urine_output"]["value"]==0
+        assert expect(client.get(b),200)["items"][0]["readings"]["enteral_intake"]["value"]==9
+        print("PASS | Growth history, feeding, output, invalid inputs and twin separation")
         components=dict(apgar_appearance=0,apgar_pulse=1,apgar_grimace=2,apgar_activity=1,apgar_respiration=2)
         assessment=dict(recorded_by="Synthetic",simulation_only=True,minutes_after_birth=1,components=components)
         apkey=uuid4()

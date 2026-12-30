@@ -15,3 +15,10 @@
 .wlneo .neoplot svg{width:100%;display:block;max-width:660px;margin:auto}
 .wlneo .neoap{background:#e3f3f4;color:#09525e}
 .wlneo .neotrend{margin-top:16px}
+
+.wlneo .growth16{margin:18px 0;color:#15364a}
+.wlneo .cards16{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:8px;margin:9px 0 16px}
+.wlneo .cards16 button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;white-space:normal;gap:5px;min-width:0;padding:12px;margin:0;background:white;color:#16394d;border:1px solid #b9d4da;border-radius:11px}
+.wlneo .cards16 button[aria-pressed=true]{background:#dcf6ee;border-color:#067568;box-shadow:inset 0 3px #067568}
+.wlneo .cards16 button strong{font-size:18px;color:#075e59}
+.wlneo .cards16 button small{font-size:12px;line-height:1.45;color:#36576a}

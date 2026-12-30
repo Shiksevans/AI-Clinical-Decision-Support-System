@@ -44,6 +44,9 @@ function Timeline({data,childId,outcomeId}:{data:History;childId:string;outcomeI
     add("div","Birth outcome · "+outcomeId,head)
     add("div","Generated "+eat.format(new Date())+" EAT",head)
     add("div",(from||"Earliest")+" to "+(to||"Latest")+" · "+rows.length+" records · All times EAT",head)
+    add("h2","Growth and feeding · Selected period")
+    for(const s of summary)add("p",[s.label,s.value,s.note].filter(Boolean).join(" · "))
+    add("h2","Observation history")
     for(const r of rows){
       const section=add("article","")
       add("h2",eat.format(new Date(r.observed_at))+" · "+r.recorded_by,section)
@@ -61,6 +64,29 @@ function Timeline({data,childId,outcomeId}:{data:History;childId:string;outcomeI
   const rows=data.items.filter(r=>{
     const t=Date.parse(r.observed_at)
     return (!from||t>=Date.parse(from+"T00:00:00+03:00"))&&(!to||t<Date.parse(to+"T00:00:00+03:00")+86400000)
+  })
+  const growth=["neonatal_weight","recumbent_length","head_circumference"]
+  const totals=["oral_intake","enteral_intake","urine_output","stool_output","breastfeeding_duration"]
+  const fmt=new Intl.NumberFormat("en-GB",{maximumFractionDigits:3})
+  const signed=(v:number)=>(v>0?"+":"")+fmt.format(v)
+  const summary=[...growth,...totals].map(key=>{
+    const field=data.fields.find(f=>f.code===key)
+    const label=field?.label??key.replaceAll("_"," ")
+    const points=rows.flatMap(r=>{
+      const reading=r.readings[key]
+      return reading&&typeof reading.value==="number"&&reading.unit===field?.unit?
+        [{v:reading.value,t:Date.parse(r.observed_at)}]:[]
+    }).reverse()
+    const first=points[0],last=points[points.length-1]
+    const unit=field?.unit??""
+    if(!first||!last)return {key,label,value:"No entries",note:""}
+    if(totals.includes(key))return {key,label,value:fmt.format(points.reduce((s,x)=>s+x.v,0))+" "+unit,
+      note:points.length+" recorded · Period total"}
+    const delta=last.v-first.v
+    const pct=first.v>0&&Number.isFinite(delta/first.v*100)?" ("+signed(delta/first.v*100)+"%)":""
+    const baseline=points.length===1?"Only entry":first.t===last.t?"Same timestamp":
+      signed(delta)+" "+unit+pct+" from "+first.v+" "+unit+" on "+eat.format(new Date(first.t))
+    return {key,label,value:last.v+" "+unit,note:eat.format(new Date(last.t))+" · "+baseline}
   })
   const values=rows.slice().reverse().flatMap(r=>{
     const v=r.readings[code]?.value
@@ -80,6 +106,18 @@ function Timeline({data,childId,outcomeId}:{data:History;childId:string;outcomeI
     <button type="button" disabled={!rows.length} onClick={preview}>Preview newborn report</button>
     {blocked&&<p role="alert">Allow pop-ups to preview this report.</p>}
     {from&&to&&from>to?<p role="alert">Check the date order.</p>:<>
+      <section className="growth16">
+        <h4>Growth · Latest and change since first entry</h4>
+        <small>Selected dates · EAT · Select a card to plot its trend</small>
+        {[growth,totals].map((keys,i)=><div key={i}>
+          {i===1&&<><h4>Feeding and output</h4><small>Enter each amount once per event. Totals cover recorded events only.</small></>}
+          <div className="cards16">{summary.filter(s=>keys.includes(s.key)).map(s=>
+            <button type="button" key={s.key} data-metric={s.key} aria-pressed={code===s.key}
+              onClick={()=>choose(s.key)}>
+              <span>{s.label}</span><strong>{s.value}</strong><small>{s.note}</small>
+            </button>)}</div>
+        </div>)}
+      </section>
       <label>Trend<select value={code} onChange={e=>choose(e.target.value)}>
         {data.fields.filter(f=>f.kind==="number").map(f=><option key={f.code} value={f.code}>{f.label} ({f.unit})</option>)}
       </select></label>
@@ -196,6 +234,7 @@ export default function NeonatalMonitor({url,childId,outcomeId,writable}:Props){
           </form>
         </details>}
         {writable&&<details><summary>Record observation</summary>
+          <p>Use individual amounts for feeds and output. Leave unmeasured fields blank.</p>
           <form onSubmit={e=>{
             e.preventDefault()
             if(pending||busy)return

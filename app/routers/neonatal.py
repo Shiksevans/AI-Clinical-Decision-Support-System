@@ -14,7 +14,7 @@ from app.models.ward_catalog import CATALOG
 
 router = APIRouter(tags=["Neonatal simulation"])
 PATH = "/{episode_id}/deliveries/{delivery_id}/outcomes/{outcome_id}/newborn/{child_id}/observations"
-codes = "heart_rate respiratory_rate oxygen_saturation body_temperature neonatal_weight recumbent_length head_circumference feeding_method feeding_tolerance grunting retractions nasal_flaring apnoea neonatal_tone".split()
+codes = "heart_rate respiratory_rate oxygen_saturation body_temperature neonatal_weight recumbent_length head_circumference feeding_method feeding_tolerance grunting retractions nasal_flaring apnoea neonatal_tone oral_intake enteral_intake urine_output stool_output breastfeeding_duration".split()
 definitions = {r["code"]:r for r in CATALOG if r["revision"] == 1 and r["code"] in codes}
 if set(definitions) != set(codes):
     raise RuntimeError("Neonatal catalogue mismatch")
