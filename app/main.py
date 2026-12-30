@@ -36,6 +36,8 @@ app.include_router(ward_observation_router)
 
 from app.routers.maternity import router as maternity_router
 app.include_router(maternity_router)
+from app.routers.ward_overview import router as operations_router
+app.include_router(operations_router)
 
 
 @app.exception_handler(AlertEligibilityError)

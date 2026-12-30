@@ -1,3 +1,4 @@
+import WardOverview from "./WardOverview"
 import DeliveryDashboard from "./DeliveryDashboard"
 import LabourMonitor from "./LabourMonitor"
 import MaternityHistory from "./MaternityHistory"
@@ -743,6 +744,7 @@ export default function Maternity({ p }: { p: Person }) {
         </div>
 
         <div className="wl-maternity-body">
+          <WardOverview />
 
           <strong>
             {p.full_name}

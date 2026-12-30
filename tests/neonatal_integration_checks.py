@@ -237,6 +237,37 @@ def run_neonatal(engine, directory, browser=None):
                 else:
                     raise AssertionError("Follow-up history changed")
         print("PASS | Follow-up dates, attendance, missed visit, rebooking, cancellation, retries and immutable history")
+        from app.routers.ward_overview import present
+        from types import SimpleNamespace
+        sample=SimpleNamespace(episode=e,delivery=d,status="completed",birth_order=1,linked=True,
+            kind="discharge",action=None,due=now,started_at=birth,completed_at=birth)
+        assert present(sample,now)["visit"]=="Overdue"
+        sample.action="complete"
+        assert present(sample,now)["visit"]=="Completed"
+        p2,e2,d2=uuid4(),uuid4(),uuid4()
+        with engine.begin() as c:
+            c.execute(Patient.__table__.insert().values(id=p2,medical_record_number='MRN-'+uuid4().hex[:16],
+                first_name='Synthetic',last_name='Census',sex='Female',date_of_birth=date(1991,1,1)))
+            c.execute(PregnancyEpisode.__table__.insert().values(id=e2,patient_id=p2,status='active',fetal_count=1,
+                last_menstrual_period=now.date()-timedelta(days=275),recorded_by='Synthetic',simulation_only=True))
+            c.execute(PregnancyFetus.__table__.insert().values(id=uuid4(),pregnancy_id=e2,fetus_number=1,
+                identifier_label='Baby A',status='active',recorded_by='Synthetic',simulation_only=True))
+            c.execute(delivery.insert().values(id=d2,patient_id=p2,pregnancy_id=e2,recorded_by='Synthetic',
+                idempotency_key=uuid4(),simulation_only=True))
+            c.execute(delivery.update().where(delivery.c.id==d2).values(status='in_progress',started_at=birth))
+        def census():
+            response=client.get("/maternity/operations")
+            data=expect(response,200)
+            assert data["simulation_only"] and response.headers["cache-control"]=="no-store"
+            assert not any(v in response.text for v in ("Synthetic","MRN-",str(p),str(e),"Recovery record","recorded_by"))
+            return data["rows"]
+        records=census()
+        assert len(records)==4
+        assert sum(r["stage"]=="in_progress" for r in records)==1
+        group={r["person"]:r for r in records if r["delivery"]==d.hex[:12].upper()}
+        assert group["Mother"]["visit"]=="Upcoming" and group["Baby 1"]["visit"]=="Completed"
+        assert group["Baby 2"]["care"]=="In care" and group["Mother"]["care"]=="Discharged"
+        print("PASS | Operations snapshot, active labour, separate families, twin statuses and privacy")
         if browser is not None:
             browser(client,p,e,babies,children,outcomes)
         version=expect(client.get(cb),200)["version"]
@@ -258,6 +289,7 @@ def run_neonatal(engine, directory, browser=None):
         expect(client.get(b),404)
         expect(client.get(follow),409)
         expect(post(follow,visit),409)
+        assert not any(x["delivery"]==d.hex[:12].upper() for x in census())
         archived=expect(client.get(maternal),200)
         assert archived["historical"] and archived["version"]==6 and archived["children"]==[]
         expect(post(maternal,entry("care",6)),409)
