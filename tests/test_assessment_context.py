@@ -26,25 +26,70 @@ class AssessmentContextDatabaseTests(unittest.TestCase):
         self.addCleanup(self.db.close)
         self.addCleanup(self.db.rollback)
 
-        self.observation_id = self.db.scalar(
+        # Each test owns an independent synthetic observation.
+        from datetime import date, datetime, timezone
+        from uuid import uuid4
+        from app.models import Patient, ClinicalObservation
 
-            sa.select(ClinicalObservation.id)
-            .where(
-                ~sa.exists().where(
-                    AssessmentContextRecord.observation_id
-                    == ClinicalObservation.id
-                )
-            )
-            .limit(1)
+        self.patient = Patient(
+
+            medical_record_number=(
+                "MRN-" + uuid4().hex[:14].upper()
+            ),
+
+            first_name="Synthetic",
+
+            last_name="ContextFixture",
+
+            date_of_birth=date(1990, 5, 15),
+
+            sex="Male",
+
+            blood_group="O+",
+
+            is_active=True,
+
         )
+
+        self.db.add(self.patient)
+        self.db.flush()
+
+        self.observation = ClinicalObservation(
+
+            patient_id=self.patient.id,
+
+            heart_rate=88,
+
+            respiratory_rate=18,
+
+            oxygen_saturation=98,
+
+            systolic_bp=120,
+
+            diastolic_bp=80,
+
+            temperature_c=36.8,
+
+            supplemental_oxygen=False,
+
+            consciousness="A",
+
+            recorded_at=datetime(
+                2026, 12, 29, 12, 0,
+                tzinfo=timezone.utc,
+            ),
+
+        )
+
+        self.db.add(self.observation)
+        self.db.flush()
+
+        self.observation_id = self.observation.id
+
+        self.assertIsNotNone(self.observation_id)
 
     def make_record(self, **changes):
 
-        if self.observation_id is None:
-
-            self.skipTest(
-                "No unlinked synthetic observation available."
-            )
 
         birth = date(1990, 5, 15)
         observed = date(2026, 12, 29)

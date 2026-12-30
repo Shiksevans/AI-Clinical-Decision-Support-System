@@ -51,3 +51,10 @@ __all__ = [
     "MaternityPanel",
     "MaternityReading",
 ]
+
+# Simulation-only delivery and newborn records.
+from app.models.delivery import (
+    BirthOutcome,
+    DeliveryEpisode,
+    NewbornLink,
+)
