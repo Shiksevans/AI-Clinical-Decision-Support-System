@@ -1,0 +1,13 @@
+.ppwall .family19{margin:18px 0;padding:14px;background:#f2f7fa;color:#14314a;border:1px solid #c8dae4;border-radius:14px;overflow-wrap:anywhere}
+.family19 .grid19{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+.family19 .grid19 article{padding:12px;min-width:0;background:white;border:1px solid #d9e3ec;border-radius:10px}
+.family19 .grid19 article[hidden]{display:none}
+.family19 [data-state]{display:inline-block;font-size:13px;border-radius:14px;padding:4px 9px;background:#e2edf6;color:#204b73}
+.family19 [data-state=overdue],.family19 [data-state=missed]{background:#fff0d5;color:#814300}
+.family19 [data-state=completed]{background:#d6f4e7;color:#09584c}
+.ppwall .family19 button{max-width:100%;white-space:normal;margin:5px 4px 5px 0}
+.ppwall .filters19{display:flex;flex-wrap:wrap;margin-bottom:10px}
+.ppwall .filters19 button[aria-pressed=false]{background:white;color:#21485a;border:1px solid #b5c9d4}
+.family19 fieldset{min-width:0;border:0;padding:0}
+.family19 label{display:grid;gap:5px;margin-top:10px;min-width:0}
+.ppwall .family19 :is(input,select,textarea){box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:8px;border:1px solid #aec8d3;border-radius:7px}

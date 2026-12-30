@@ -1,3 +1,4 @@
+import FamilyFollowups from "./FamilyFollowups"
 import CarePanel from "./NeonatalCare"
 import {useEffect,useRef,useState} from "react"
 import "./PostpartumMonitor.css"
@@ -149,6 +150,8 @@ export default function PostpartumMonitor({path,patient,episode,delivery,writabl
         </details>}
         <CarePanel key={path} url={path+"/postpartum/care"} maternal={{patient,episode,delivery}}
           writable={!!allowed&&!busy&&!pending}/>
+        {!archive&&!data.historical_only&&<FamilyFollowups key={delivery} path={path} patient={patient}
+          episode={episode} delivery={delivery} writable={!!allowed}/>}
         <h4>Observation history · {rows.length}</h4>
         <div className="ppbar">
           <label>From<input type="date" value={from} onChange={e=>{start(e.target.value);go(0)}}/></label>

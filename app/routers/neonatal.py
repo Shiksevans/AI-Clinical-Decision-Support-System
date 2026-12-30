@@ -359,3 +359,134 @@ def maternal_append(patient_id:UUID,episode_id:UUID,delivery_id:UUID,payload:Car
     except sa.exc.IntegrityError as exc:
         raise HTTPException(409,"Care entry rejected") from exc
     return dict(id=key,patient_id=patient_id,pregnancy_id=episode_id,delivery_id=delivery_id,simulation_only=True)
+
+
+from app.models.neonatal import follow_events
+
+FOLLOW = "/{episode_id}/deliveries/{delivery_id}/followups"
+
+
+class FollowChange(BaseModel):
+    model_config = ConfigDict(extra="forbid",str_strip_whitespace=True)
+    subject: Literal["mother","newborn"]
+    discharge_id: UUID
+    version: StrictInt
+    action: Literal["schedule","reschedule","cancel","miss","complete"]
+    due: AwareDatetime | None = None
+    recorded_by: str
+    notes: str
+    simulation_only: StrictBool
+
+    @field_validator("due",mode="before")
+    @classmethod
+    def iso(cls,v):
+        if v is not None and (not isinstance(v,str) or "T" not in v):
+            raise ValueError("Use an ISO timestamp with offset")
+        return v
+
+    @field_validator("recorded_by","notes")
+    @classmethod
+    def text(cls,v,info):
+        if not v or chr(0) in v or len(v)>(120 if info.field_name=="recorded_by" else 2000):
+            raise ValueError("Invalid text")
+        return v
+
+
+def follow_state(initial,events,now):
+    event=events[-1] if events else None
+    due=event["due"] if event else initial
+    terminal={"miss":"missed","complete":"completed","cancel":"cancelled"}
+    if event and event["action"] in terminal:
+        return terminal[event["action"]],due
+    if not due:
+        return "unscheduled",None
+    return ("overdue" if due<=now else "upcoming"),due
+
+
+def follow_family(db,patient_id,episode_id,delivery_id,now):
+    o,l=BirthOutcome.__table__,NewbornLink.__table__
+    people=[("mother","Mother",maternal_rows(db,delivery_id))]
+    stmt=sa.select(o.c.birth_order,l.c.id.label("registration")).select_from(
+        o.outerjoin(l,sa.and_(l.c.birth_outcome_id==o.c.id,l.c.record_status=="current",
+                             l.c.maternal_patient_id==patient_id,l.c.simulation_only))).where(
+        o.c.patient_id==patient_id,o.c.pregnancy_id==episode_id,o.c.delivery_id==delivery_id,
+        o.c.simulation_only,o.c.record_status=="current",o.c.outcome_code=="live_birth").order_by(o.c.birth_order)
+    for person in db.execute(stmt).all():
+        people.append(("newborn",f"Baby {person.birth_order}",
+                       care_rows(db,person.registration) if person.registration else None))
+    result=[]
+    for subject,label,rows in people:
+        status,_,last=care_state(rows or [])
+        if status!="discharged":
+            result.append(dict(subject=subject,label=label,status="unregistered" if rows is None else "awaiting",
+                               discharge_id=None,due=None,version=0,events=[],initial=None))
+            continue
+        col=follow_events.c.maternal_id if subject=="mother" else follow_events.c.newborn_id
+        events=[dict(x) for x in db.execute(sa.select(follow_events).where(
+            col==last["id"]).order_by(follow_events.c.seq)).mappings()]
+        state,due=follow_state(last["follow_up"],events,now)
+        result.append(dict(subject=subject,label=label,discharge_id=last["id"],initial=last["follow_up"],
+                           due=due,status=state,events=events,version=len(events)))
+    return result
+
+
+@router.get(FOLLOW)
+def list_followups(patient_id:UUID,episode_id:UUID,delivery_id:UUID,response:Response,
+                   db:Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    parent=maternal_owner(db,patient_id,episode_id,delivery_id,False)
+    if parent.status!="completed":
+        raise HTTPException(409,"Delivery is historical")
+    now=datetime.now(timezone.utc)
+    return dict(patient_id=patient_id,pregnancy_id=episode_id,delivery_id=delivery_id,
+                simulation_only=True,as_of=now,people=follow_family(db,patient_id,episode_id,delivery_id,now))
+
+
+def appointment_due(person,change,now):
+    if change.version!=person["version"]:
+        raise HTTPException(409,"History changed. Refresh follow-ups.")
+    allowed={"upcoming":["reschedule","cancel","complete"],"overdue":["reschedule","cancel","complete","miss"],
+             "unscheduled":["schedule"],"missed":["schedule"],"completed":["schedule"],"cancelled":["schedule"]}
+    if change.action not in allowed.get(person["status"],[]):
+        raise HTTPException(409,"Action unavailable for this appointment")
+    if change.action in ("schedule","reschedule"):
+        if not change.due or change.due<=now or change.due==person["due"]:
+            raise HTTPException(422,"Choose a different future time")
+        return change.due
+    if change.due is not None:
+        raise HTTPException(422,"Unexpected replacement date")
+    return person["due"]
+
+
+@router.post(FOLLOW,status_code=201)
+def change_followup(patient_id:UUID,episode_id:UUID,delivery_id:UUID,payload:FollowChange,
+                    response:Response,key:UUID=Header(alias="Idempotency-Key"),db:Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    if not key.int or not payload.simulation_only:
+        raise HTTPException(422,"Simulation and request identity required")
+    try:
+        with db.begin():
+            maternal_owner(db,patient_id,episode_id,delivery_id,True)
+            now=datetime.now(timezone.utc)
+            people=follow_family(db,patient_id,episode_id,delivery_id,now)
+            person=next((x for x in people if x["subject"]==payload.subject and
+                         x["discharge_id"]==payload.discharge_id),None)
+            if not person:
+                raise HTTPException(404,"Current discharge unavailable")
+            old=next((e for e in person["events"] if e["id"]==key),None)
+            if old:
+                proposed=old["due"] if old["action"] in ("schedule","reschedule") else None
+                if (old["seq"],old["action"],old["notes"],old["recorded_by"],proposed)!=(
+                        payload.version+1,payload.action,payload.notes,payload.recorded_by,payload.due):
+                    raise HTTPException(409,"Conflicting retry")
+                response.status_code=200
+            else:
+                due=appointment_due(person,payload,now)
+                mother=payload.subject=="mother"
+                db.execute(follow_events.insert().values(id=key,seq=payload.version+1,action=payload.action,
+                    maternal_id=payload.discharge_id if mother else None,
+                    newborn_id=None if mother else payload.discharge_id,due=due,recorded_at=now,
+                    recorded_by=payload.recorded_by,notes=payload.notes,simulation_only=True))
+    except sa.exc.IntegrityError as exc:
+        raise HTTPException(409,"Conflicting appointment update") from exc
+    return dict(id=key,discharge_id=payload.discharge_id,subject=payload.subject,simulation_only=True)

@@ -136,7 +136,7 @@ def run_neonatal(engine, directory, browser=None):
         expect(post(ca,entry("care",1,feeding="Synthetic feed")),201)
         expect(post(ca,entry("transfer",2,location="Ward B")),201)
         expect(post(ca,entry("discharge",3,location="Home",follow_up=birth.isoformat())),422)
-        discharge=entry("discharge",3,location="Home",follow_up=(now+timedelta(days=1)).isoformat())
+        discharge=entry("discharge",3,location="Home",follow_up=(now-timedelta(minutes=15)).isoformat())
         wrong=expect(post(ca,discharge),201)["id"]
         expect(post(ca,entry("care",4)),409)
         expect(post(ca,entry("void",4,target=str(cid))),409)
@@ -196,8 +196,54 @@ def run_neonatal(engine, directory, browser=None):
                 else:
                     raise AssertionError("Maternal history changed")
         print("PASS | Maternal ownership, recovery, transfers, family status, retries and corrections")
+        follow= maternal.removesuffix("/postpartum/care")+"/followups"
+        def board():
+            return expect(client.get(follow),200)["people"]
+        expect(client.get(follow.replace(str(p),str(uuid4()))),404)
+        family=board()
+        assert [x["status"] for x in family]==["upcoming","overdue","awaiting"]
+        def update(person,action,days=None):
+            return dict(subject=person["subject"],discharge_id=person["discharge_id"],version=person["version"],
+                        action=action,due=(now+timedelta(days=days)).isoformat() if days else None,
+                        recorded_by="Fixture",notes="Review "+person["label"],simulation_only=True)
+        visit=update(family[1],"miss")
+        expect(post(follow,dict(visit,simulation_only=False)),422)
+        expect(post(follow,dict(visit,subject="mother")),404)
+        expect(post(follow,dict(visit,discharge_id=wrong)),404)
+        expect(post(follow,update(family[0],"miss")),409)
+        rid=uuid4()
+        expect(post(follow,visit,rid),201)
+        expect(post(follow,visit,rid),200)
+        expect(post(follow,dict(visit,notes="Conflict"),rid),409)
+        expect(post(follow,visit),409)
+        assert board()[1]["status"]=="missed"
+        expect(post(follow,update(board()[1],"schedule",-1)),422)
+        expect(post(follow,update(board()[1],"schedule",4)),201)
+        expect(post(follow,update(board()[1],"reschedule",5)),201)
+        expect(post(follow,update(board()[1],"cancel")),201)
+        assert board()[1]["status"]=="cancelled"
+        expect(post(follow,update(board()[1],"schedule",6)),201)
+        expect(post(follow,update(board()[1],"complete")),201)
+        assert board()[1]["status"]=="completed" and board()[1]["version"]==6
+        assert board()[0]==family[0] and board()[2]==family[2]
+        from app.models.neonatal import follow_events
+        with engine.begin() as conn:
+            for stmt in (follow_events.delete(),follow_events.update().values(notes="Edited")):
+                try:
+                    with conn.begin_nested():
+                        conn.execute(stmt)
+                except sa.exc.IntegrityError as exc:
+                    assert exc.orig.sqlstate=="23514"
+                else:
+                    raise AssertionError("Follow-up history changed")
+        print("PASS | Follow-up dates, attendance, missed visit, rebooking, cancellation, retries and immutable history")
         if browser is not None:
             browser(client,p,e,babies,children,outcomes)
+        version=expect(client.get(cb),200)["version"]
+        expect(post(cb,entry("discharge",version,location="Home") | {"at_time":datetime.now(timezone.utc).isoformat()}),201)
+        assert board()[2]["status"]=="unscheduled"
+        expect(post(follow,update(board()[2],"schedule",10)),201)
+        assert board()[2]["status"]=="upcoming" and board()[1]["status"]=="completed"
 
         with engine.begin() as c:
             for stmt in [observations.delete(),observations.update().values(recorded_by='Changed')]:
@@ -210,6 +256,8 @@ def run_neonatal(engine, directory, browser=None):
                 corrected_by='Simulation reviewer',reason='Neonatal history test')
         expect(post(a,panel),404)
         expect(client.get(b),404)
+        expect(client.get(follow),409)
+        expect(post(follow,visit),409)
         archived=expect(client.get(maternal),200)
         assert archived["historical"] and archived["version"]==6 and archived["children"]==[]
         expect(post(maternal,entry("care",6)),409)

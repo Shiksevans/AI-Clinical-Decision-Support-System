@@ -61,3 +61,22 @@ maternal_events = sa.Table(
     sa.CheckConstraint("(kind IN ('admit','transfer','discharge'))=(location IS NOT NULL) AND (location IS NULL OR length(trim(location))>0)",name="ck_mcare_location"),
     sa.CheckConstraint("follow_up IS NULL OR (kind='discharge' AND follow_up>at_time)",name="ck_mcare_follow"),
 )
+
+follow_events = sa.Table(
+    "family_followups", Base.metadata,
+    sa.Column("id",sa.Uuid,primary_key=True),
+    sa.Column("maternal_id",sa.Uuid,sa.ForeignKey("maternal_care.id",ondelete="RESTRICT")),
+    sa.Column("newborn_id",sa.Uuid,sa.ForeignKey("neonatal_care.id",ondelete="RESTRICT")),
+    sa.Column("seq",sa.Integer,nullable=False),
+    sa.Column("action",sa.String(16),nullable=False),
+    sa.Column("due",sa.DateTime(timezone=True),nullable=False),
+    sa.Column("recorded_at",sa.DateTime(timezone=True),nullable=False),
+    sa.Column("recorded_by",sa.String(120),nullable=False),
+    sa.Column("notes",sa.String(2000),nullable=False),
+    sa.Column("simulation_only",sa.Boolean,nullable=False),
+    sa.UniqueConstraint("maternal_id","seq",name="uq_follow_mother"),
+    sa.UniqueConstraint("newborn_id","seq",name="uq_follow_newborn"),
+    sa.CheckConstraint("(maternal_id IS NULL) <> (newborn_id IS NULL)",name="ck_follow_subject"),
+    sa.CheckConstraint("simulation_only AND seq>0 AND length(trim(recorded_by))>0 AND length(trim(notes))>0",name="ck_follow_valid"),
+    sa.CheckConstraint("action IN ('schedule','reschedule','cancel','miss','complete')",name="ck_follow_action"),
+)
