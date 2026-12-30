@@ -173,3 +173,110 @@ def history(patient_id:UUID,episode_id:UUID,delivery_id:UUID,outcome_id:UUID,chi
         .order_by(records.c.observed_at.desc(),records.c.id.desc()).limit(11).offset(10*(page-1))).mappings().all()
     return dict(child_id=child_id,outcome_id=outcome_id,simulation_only=True,more=len(items)>10,
                 fields=[definitions[k] for k in codes],items=[render_item(i) for i in items[:10]])
+
+
+from typing import Literal
+from app.models.neonatal import care_events
+
+CARE = PATH.removesuffix("/observations") + "/care"
+
+
+class CareEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    kind: Literal["admit","care","transfer","discharge","void"]
+    simulation_only: StrictBool
+    expected_version: StrictInt
+    at_time: AwareDatetime
+    recorded_by: str
+    notes: str
+    location: str | None = None
+    feeding: str | None = None
+    follow_up: AwareDatetime | None = None
+    target: UUID | None = None
+
+    @field_validator("at_time","follow_up",mode="before")
+    @classmethod
+    def iso_only(cls,v):
+        if v is not None and (not isinstance(v,str) or "T" not in v):
+            raise ValueError("Use an ISO date and time with offset")
+        return v
+
+    @field_validator("recorded_by","notes","location","feeding")
+    @classmethod
+    def valid_text(cls,v,info):
+        limit={"recorded_by":120,"notes":2000,"location":160,"feeding":500}[info.field_name]
+        if v is not None and (not v or len(v)>limit or chr(0) in v):
+            raise ValueError("Check text or length")
+        return v
+
+
+def care_state(events):
+    removed={e["target"] for e in events if e["kind"]=="void"}
+    active=[e for e in events if e["kind"]!="void" and e["id"] not in removed]
+    location=next((e["location"] for e in reversed(active) if e["location"]),None)
+    last=active[-1] if active else None
+    status="unadmitted" if not last else "discharged" if last["kind"]=="discharge" else "admitted"
+    return status,location,last
+
+
+def check_event(events,entry,birth,now):
+    status,location,last=care_state(events)
+    if not entry.simulation_only or not birth<=entry.at_time<=now:
+        raise HTTPException(422,"Check simulation and event time")
+    if entry.expected_version!=len(events):
+        raise HTTPException(409,"History changed. Reload care.")
+    if bool(entry.location)!=(entry.kind in ("admit","transfer","discharge")):
+        raise HTTPException(422,"Check destination")
+    if entry.follow_up and (entry.kind!="discharge" or entry.follow_up<=entry.at_time):
+        raise HTTPException(422,"Follow-up must be after discharge")
+    if last and entry.at_time<last["at_time"]:
+        raise HTTPException(422,"Time precedes latest active entry")
+    if entry.kind=="void":
+        if not last or entry.target!=last["id"] or entry.feeding:
+            raise HTTPException(409,"Only the latest active entry can be corrected")
+        return
+    if entry.target or (entry.kind=="transfer" and location and entry.location.casefold()==location.casefold()):
+        raise HTTPException(422,"Check target or transfer location")
+    if status=="discharged" or (status=="unadmitted")!=(entry.kind=="admit"):
+        raise HTTPException(409,"Invalid care transition")
+
+
+def care_rows(db,link):
+    return [dict(r) for r in db.execute(sa.select(care_events).where(
+        care_events.c.link_id==link).order_by(care_events.c.seq)).mappings()]
+
+
+@router.get(CARE)
+def care_history(patient_id:UUID,episode_id:UUID,delivery_id:UUID,outcome_id:UUID,child_id:UUID,
+                 response:Response,db:Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    link=owner(db,patient_id,episode_id,delivery_id,outcome_id,child_id,False)
+    events=care_rows(db,link.id)
+    status,location,last=care_state(events)
+    return dict(child_id=child_id,outcome_id=outcome_id,simulation_only=True,status=status,
+                location=location,version=len(events),items=events,last=last)
+
+
+@router.post(CARE,status_code=201)
+def append_care(patient_id:UUID,episode_id:UUID,delivery_id:UUID,outcome_id:UUID,child_id:UUID,
+                payload:CareEntry,response:Response,key:UUID=Header(alias="Idempotency-Key"),db:Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    if not key.int:
+        raise HTTPException(422,"Missing request identity")
+    try:
+        with db.begin():
+            link=owner(db,patient_id,episode_id,delivery_id,outcome_id,child_id,True)
+            events=care_rows(db,link.id)
+            values=dict(id=key,link_id=link.id,seq=payload.expected_version+1,
+                        **payload.model_dump(exclude={"expected_version"}))
+            old=next((e for e in events if e["id"]==key),None)
+            if old:
+                if old!=values:
+                    raise HTTPException(409,"Request identity conflict")
+                response.status_code=200
+            else:
+                check_event(events,payload,link.birth_at,datetime.now(timezone.utc))
+                db.execute(care_events.insert().values(**values))
+    except sa.exc.IntegrityError as exc:
+        raise HTTPException(409,"Care entry rejected") from exc
+    return dict(id=key,child_id=child_id,outcome_id=outcome_id,simulation_only=True)

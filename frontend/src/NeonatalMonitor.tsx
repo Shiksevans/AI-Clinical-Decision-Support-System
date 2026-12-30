@@ -1,3 +1,4 @@
+import NeonatalCare from "./NeonatalCare"
 import {useEffect,useRef,useState} from "react"
 import "./NeonatalMonitor.css"
 
@@ -206,6 +207,7 @@ export default function NeonatalMonitor({url,childId,outcomeId,writable}:Props){
     <button type="button" aria-expanded={open} disabled={busy||!!pending} onClick={()=>toggle(!open)}>{open?"Close newborn monitoring":"Newborn monitoring"}</button>
     {open&&<>
       <h4>Newborn observations · EAT</h4><small>Simulation only · Entered values only · No clinical interpretation</small>
+      <NeonatalCare key={endpoint} url={url+"/"+encodeURIComponent(childId)+"/care"} childId={childId} outcomeId={outcomeId} writable={writable}/>
       {message&&<p role="status">{message}</p>}
       {error?<p role="alert">{error}</p>:!data?<p>Loading…</p>:<>
         {writable&&<details><summary>Record Apgar assessment</summary>

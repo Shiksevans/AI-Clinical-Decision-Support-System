@@ -118,6 +118,46 @@ def run_neonatal(engine, directory, browser=None):
         assert datetime.fromisoformat(right[1]["observed_at"])==birth+timedelta(minutes=2)
         print("PASS | Apgar totals, exact retries, component validation and twin-specific timestamps")
 
+        ca,cb=[u.removesuffix("/observations")+"/care" for u in urls]
+        def entry(kind,n,**kw):
+            return dict(kind=kind,expected_version=n,simulation_only=True,recorded_by="Fixture",
+                        notes="Synthetic care",at_time=(birth+timedelta(minutes=30+n)).isoformat(),**kw)
+        admit=entry("admit",0,location="Ward A")
+        cid=uuid4()
+        expect(post(ca,entry("care",0)),409)
+        expect(post(ca,dict(admit,simulation_only=False)),422)
+        expect(post(ca,dict(admit,at_time=birth.isoformat()[:-6])),422)
+        expect(post(ca,dict(admit,at_time=(birth-timedelta(seconds=1)).isoformat())),422)
+        expect(post(ca,admit,cid),201)
+        expect(post(ca,admit,cid),200)
+        expect(post(ca,dict(admit,notes="Changed"),cid),409)
+        expect(post(ca,admit),409)
+        expect(post(ca,entry("transfer",1,location="Ward A")),422)
+        expect(post(ca,entry("care",1,feeding="Synthetic feed")),201)
+        expect(post(ca,entry("transfer",2,location="Ward B")),201)
+        expect(post(ca,entry("discharge",3,location="Home",follow_up=birth.isoformat())),422)
+        discharge=entry("discharge",3,location="Home",follow_up=(now+timedelta(days=1)).isoformat())
+        wrong=expect(post(ca,discharge),201)["id"]
+        expect(post(ca,entry("care",4)),409)
+        expect(post(ca,entry("void",4,target=str(cid))),409)
+        expect(post(ca,dict(entry("void",4,target=wrong),notes="Correction fixture")),201)
+        current=expect(client.get(ca),200)
+        assert current["location"]=="Ward B" and current["status"]=="admitted" and len(current["items"])==5
+        expect(post(ca,dict(discharge,expected_version=5,notes="Updated discharge plan")),201)
+        assert expect(client.get(cb),200)["version"]==0
+        expect(post(cb,entry("admit",0,location="Ward C")),201)
+        assert expect(client.get(ca),200)["status"]=="discharged"
+        from app.models.neonatal import care_events
+        with engine.begin() as conn:
+            for stmt in (care_events.delete(),care_events.update().values(notes="Edited")):
+                try:
+                    with conn.begin_nested():
+                        conn.execute(stmt)
+                except sa.exc.IntegrityError as exc:
+                    assert exc.orig.sqlstate=="23514"
+                else:
+                    raise AssertionError("Care history changed")
+        print("PASS | Admission, transfers, follow-up, corrections, twin isolation and immutable care history")
         if browser is not None:
             browser(client,p,e,babies,children,outcomes)
 
@@ -132,6 +172,8 @@ def run_neonatal(engine, directory, browser=None):
                 corrected_by='Simulation reviewer',reason='Neonatal history test')
         expect(post(a,panel),404)
         expect(client.get(b),404)
+        expect(client.get(ca),404)
+        expect(post(cb,entry("care",1)),404)
         with engine.connect() as c:
             assert c.scalar(sa.select(sa.func.count()).select_from(observations))==16
         print('PASS | Pagination, zero values, immutable history and corrected link protection')

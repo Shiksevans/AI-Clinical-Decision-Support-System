@@ -11,3 +11,11 @@ The neonatal integration suite uses a temporary PostgreSQL cluster. Its optional
 Select a card to plot individual observations. Changes compare the latest entry with the earliest available measurement in the selected EAT dates. The baseline may differ from birth weight. Percentages are omitted for zero baselines. Equal start and end timestamps suppress change. Missing values are excluded and recorded zero amounts are retained.
 
 Enter individual amounts once per event. Oral intake, enteral intake, urine, stool and breastfeeding duration are summed separately over the selected dates. These totals do not imply complete coverage or fluid balance. Preview newborn report includes the period summary and all matching history pages. No percentile, diagnosis or treatment advice is generated.
+
+## Care and discharge
+
+Simulation only. Admission starts a care history for one current newborn registration. Record notes, feeding or a change of location before discharge. Enter the discharge plan, destination and optional follow-up time in EAT. Dates are local records only and send no reminders. Care status does not deactivate the patient or prevent separate observation recording.
+
+Correct the latest active entry by giving a reason, then enter its replacement. Earlier errors require reversing later entries in order. History retains all versions. Discharge reports include active entries only. A corrected newborn link cannot be used for current care. Recorder names are self-reported. This is not a clinical authorization or appointment system.
+
+Revision nc228124e001 adds neonatal_care. API validation and row locks enforce event sequence and ownership. Database triggers reject edits and deletes. Downgrade requires an empty table. The installer migrates temporary clusters only.

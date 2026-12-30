@@ -22,3 +22,10 @@
 .wlneo .cards16 button[aria-pressed=true]{background:#dcf6ee;border-color:#067568;box-shadow:inset 0 3px #067568}
 .wlneo .cards16 button strong{font-size:18px;color:#075e59}
 .wlneo .cards16 button small{font-size:12px;line-height:1.45;color:#36576a}
+
+.wlneo .care17{background:white;border:1px solid #bcd6d9;border-radius:12px;margin:14px 0;padding:12px;overflow-wrap:anywhere}
+.wlneo .care17 h4{margin:0 0 8px}
+.wlneo .care17 .state17{background:#dcf6ee;color:#09525e;font-weight:700;padding:10px;border-radius:8px}
+.wlneo .care17 textarea{width:100%;box-sizing:border-box;min-height:80px;resize:vertical;border:1px solid #aec8d3;border-radius:7px;padding:8px}
+.wlneo .care17 button{white-space:normal;max-width:100%}
+.wlneo .care17 fieldset{min-width:0}
