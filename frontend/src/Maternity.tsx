@@ -1,3 +1,4 @@
+import DeliveryDashboard from "./DeliveryDashboard"
 import LabourMonitor from "./LabourMonitor"
 import MaternityHistory from "./MaternityHistory"
 import MaternityRecorder from "./MaternityRecorder"
@@ -587,6 +588,17 @@ export default function Maternity({ p }: { p: Person }) {
             patientId={p.id}
             episodeId={e.id}
             babies={e.fetuses}
+          />
+        )}
+
+        {e.simulation_only && e.patient_id === p.id && (
+          <DeliveryDashboard
+            key={"delivery-" + e.id}
+            patientId={p.id}
+            episodeId={e.id}
+            babies={e.fetuses}
+            count={e.fetal_count}
+            writable={p.is_active && e.status === "active"}
           />
         )}
 

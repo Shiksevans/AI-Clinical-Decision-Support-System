@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.routers.delivery import router as delivery_router
 
 from fastapi import Header, HTTPException, Response
 
@@ -352,3 +353,5 @@ def maternity_observation_detail(
         subject_type,
         fetus_id,
     )
+
+router.include_router(delivery_router)

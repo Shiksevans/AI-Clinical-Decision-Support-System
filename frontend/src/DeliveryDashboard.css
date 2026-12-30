@@ -1,0 +1,31 @@
+.wl-del{container-type:inline-size;background:#102234;color:#e3eef8;border:1px solid #345166;border-radius:16px;margin:18px 0;overflow-wrap:anywhere;min-width:0}
+.wl-del *{box-sizing:border-box;min-width:0}
+.wl-del header,.wl-del .wd-bar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.wl-del header{padding:16px;border-left:4px solid #59dec4;border-radius:15px}
+.wl-del header small{font-size:11px;letter-spacing:.1em;color:#68e3cc}
+.wl-del header h4{margin:4px 0;font-size:17px;color:#f4f9ff}
+.wl-del .wd-panel{display:grid;gap:14px;padding:14px;border-top:1px solid #304758}
+.wl-del .wd-bar,.wl-del small,.wl-del .wd-meta{font-size:13px;color:#bed3e6}
+.wl-del .wd-bar strong{font-size:17px;color:#76ecd7}
+.wl-del ol{display:grid;grid-template-columns:repeat(4,1fr);padding:0;gap:4px;list-style:none;margin:0}
+.wl-del li{font-size:12px;text-align:center;padding:8px 0;color:#b3c9df;border-top:3px solid #415773}
+.wl-del li b{display:block;font-size:15px}
+.wl-del li.done{color:#60e0c6;border-color:currentColor}
+.wl-del li.now{background:#203952;border-color:#8dc8ff;color:#cbe7ff}
+.wl-del .wd-meta,.wl-del fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
+.wl-del .wd-meta b{display:block;color:#fff;margin-top:3px}
+.wl-del article,.wl-del .wd-review,.wl-del fieldset{padding:14px;border-radius:12px;background:#172e45;border:1px solid #35526b;font-size:14px;line-height:1.6}
+.wl-del article strong{color:#cdb6ff}
+.wl-del legend{color:#9feee3;font-weight:700}
+.wl-del form{display:block;margin:0}
+.wl-del label{display:grid;gap:5px;font-size:13px;color:#d8e8f5}
+.wl-del :is(input,select,textarea){display:block;width:100%;max-width:100%;padding:9px;border:1px solid #54718a;border-radius:8px;color:white;background:#0c1c2e;color-scheme:dark;font:inherit}
+.wl-del button{padding:9px 12px;min-height:40px;border-radius:9px;color:#d9edff;border:1px solid #4e718c;background:#203952;cursor:pointer;white-space:normal}
+.wl-del button.wd-main{background:#63e2ca;color:#0b2330;font-weight:700}
+.wl-del button:disabled{opacity:.6;cursor:default}
+.wl-del :focus-visible{outline:2px solid #89d9ff;outline-offset:2px}
+.wl-del .wd-all{grid-column:1/-1}
+.wl-del .wd-review button{margin:5px 6px 0 0}
+.wl-del [role=alert]{color:#ffc4b7}
+.wl-del [role=status]{color:#98f4dd}
+@container (max-width:450px){.wl-del fieldset,.wl-del .wd-meta{grid-template-columns:1fr}.wl-del ol{grid-template-columns:repeat(2,1fr)}.wl-del header button{width:100%}}
