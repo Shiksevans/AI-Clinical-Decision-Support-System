@@ -1,0 +1,17 @@
+.wlneo{margin:14px 0;padding:12px;background:#f1f7fa;color:#16334c;border:1px solid #c4dce7;border-radius:12px;overflow-wrap:anywhere;min-width:0}
+.wlneo *{box-sizing:border-box;min-width:0}
+.wlneo .neogrid,.wlneo form fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:9px;padding:8px 0;border:0}
+.wlneo .neogrid>div{background:white;border-radius:8px;padding:10px}
+.wlneo .neogrid b{display:block;font-size:1.1rem;color:#105e65}
+.wlneo .neorow{border-top:1px solid #c4dce7;padding-top:12px;margin-top:14px}
+.wlneo summary{cursor:pointer;font-weight:650;padding:12px 0}
+.wlneo label{display:grid;gap:5px}
+.wlneo input{max-width:100%;width:100%;padding:9px;background:white;color:#142f44;border-radius:6px;border:1px solid #a3bacd}
+.wlneo button{margin:4px 2px;white-space:normal}
+.wlneo [role=alert]{color:#982640}
+
+.wlneo select{max-width:100%;width:100%;background:white;color:#193953;padding:9px;border-radius:7px;border:1px solid #aec8d3}
+.wlneo .neoplot,.wlneo .neoap{margin:10px 0;padding:12px;border-radius:10px;background:#fff;border:1px solid #c8dfe4}
+.wlneo .neoplot svg{width:100%;display:block;max-width:660px;margin:auto}
+.wlneo .neoap{background:#e3f3f4;color:#09525e}
+.wlneo .neotrend{margin-top:16px}

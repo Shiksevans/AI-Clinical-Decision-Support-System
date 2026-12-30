@@ -359,3 +359,6 @@ router.include_router(delivery_router)
 # Simulation-only postpartum observations.
 from app.routers.postpartum import router as postpartum_router
 router.include_router(postpartum_router)
+
+from app.routers.neonatal import router as neonatal_router
+router.include_router(neonatal_router)

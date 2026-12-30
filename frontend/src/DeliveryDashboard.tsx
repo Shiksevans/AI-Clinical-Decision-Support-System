@@ -1,3 +1,4 @@
+import NeonatalMonitor from "./NeonatalMonitor"
 import PostpartumMonitor from "./PostpartumMonitor"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import "./DeliveryDashboard.css"
@@ -277,7 +278,10 @@ function NewbornCard({row,baby,path,writable}:{row:Outcome;baby:Baby;path:string
       <div className="wd-meta"><span>Medical record<b>{child.medical_record_number}</b></span>
       <span>Sex<b>{child.sex}</b></span><span>Date of birth<b>{child.date_of_birth}</b></span>
       <span>Birth time<b>{child.local_birth_time&&child.utc_offset_minutes===180?child.local_birth_time+" EAT":"Unavailable in EAT"}</b></span></div>
-      <small>{child.is_active?"Active":"Inactive"} · Simulation only</small></>:
+      <small>{child.is_active?"Active":"Inactive"} · Simulation only</small>
+      <NeonatalMonitor key={url+"/"+child.id} url={url} childId={child.id}
+        outcomeId={row.id} writable={writable&&child.is_active}/>
+      </>:
       state?.history?<p>Previous link corrected. Review history before linking again.</p>:
       state&&(!writable?<p>Registration unavailable for this profile.</p>:!editing?
         <button type="button" onClick={()=>edit(true)}>Register newborn</button>:

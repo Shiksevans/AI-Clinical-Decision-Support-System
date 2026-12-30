@@ -1,0 +1,130 @@
+"""Block 15A integration checks. Run only in the installer's isolated cluster."""
+from datetime import date,datetime,timezone,timedelta
+from pathlib import Path
+from uuid import uuid4
+import sqlalchemy as sa
+
+
+def run_neonatal(engine, directory, browser=None):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.models import Patient, PregnancyEpisode, PregnancyFetus
+    from app.models.delivery import DeliveryEpisode,BirthOutcome
+    from app.models.neonatal import observations
+    from app.services.delivery_corrections import correct_delivery_records
+    directory=Path(directory).resolve()
+    if not directory.parent.name.startswith('wardlight_postpartum_') or engine.url.database!='wardlight_postpartum_test':
+        raise RuntimeError('Isolated database required')
+    p,e,d=uuid4(),uuid4(),uuid4()
+    babies=[uuid4(),uuid4()]
+    outcomes=[uuid4(),uuid4()]
+    now=datetime.now(timezone.utc)
+    birth=now-timedelta(hours=2)
+    with engine.begin() as c:
+        if Path(c.exec_driver_sql('show data_directory').scalar_one()).resolve()!=directory:
+            raise RuntimeError('Unexpected cluster')
+        c.execute(Patient.__table__.insert().values(id=p,medical_record_number='MRN-'+uuid4().hex[:16],
+            first_name='Synthetic',last_name='Mother',sex='Female',date_of_birth=date(1990,1,1)))
+        c.execute(PregnancyEpisode.__table__.insert().values(id=e,patient_id=p,status='active',fetal_count=2,
+            last_menstrual_period=now.date()-timedelta(days=280),recorded_by='Synthetic',simulation_only=True))
+        for i,f in enumerate(babies):
+            c.execute(PregnancyFetus.__table__.insert().values(id=f,pregnancy_id=e,fetus_number=i+1,
+                identifier_label='Baby '+('A','B')[i],status='active',recorded_by='Synthetic',simulation_only=True))
+        delivery=DeliveryEpisode.__table__
+        c.execute(delivery.insert().values(id=d,patient_id=p,pregnancy_id=e,recorded_by='Synthetic',
+            idempotency_key=uuid4(),simulation_only=True))
+        c.execute(delivery.update().where(delivery.c.id==d).values(status='in_progress',started_at=birth-timedelta(hours=1)))
+        for i,f in enumerate(babies):
+            c.execute(BirthOutcome.__table__.insert().values(id=outcomes[i],patient_id=p,pregnancy_id=e,
+                delivery_id=d,fetus_id=f,birth_order=i+1,birth_at=birth+timedelta(minutes=i),
+                outcome_code='live_birth',recorded_by='Synthetic',idempotency_key=uuid4(),simulation_only=True))
+        c.execute(delivery.update().where(delivery.c.id==d).values(status='completed',completed_at=birth+timedelta(minutes=5)))
+    def expect(r,status):
+        if r.status_code!=status:raise AssertionError((status,r.status_code,r.text[:500]))
+        return r.json()
+    with TestClient(app) as client:
+        def post(url,body,key=None):
+            return client.post(url,json=body,headers={'Idempotency-Key':str(key or uuid4())})
+        urls=[]
+        children=[]
+        for i,f in enumerate(babies):
+            path=f'/patients/{p}/pregnancies/{e}/deliveries/{d}/outcomes/{outcomes[i]}/newborn'
+            result=expect(post(path,dict(first_name=('Alice','Beth')[i],last_name='Synthetic',sex='Female',
+                linked_by='Synthetic',simulation_only=True,fetus_id=str(f))),201)
+            child=result['newborn_patient_id']
+            children.append(child)
+            urls.append(path+'/'+child+'/observations')
+        a,b=urls
+        assert children[0]!=children[1]
+        key=uuid4()
+        panel=dict(recorded_by='Synthetic',observed_at=(birth+timedelta(minutes=10)).isoformat(),
+                   simulation_only=True,readings=dict(heart_rate=120,oxygen_saturation=96,feeding_method='Synthetic'))
+        assert expect(post(a,panel,key),201)['created']
+        assert not expect(post(a,panel,key),200)['created']
+        expect(post(a,dict(panel,readings={'heart_rate':110}),key),409)
+        expect(post(a.replace(children[0],children[1]),panel),404)
+        expect(client.get(b.replace(children[1],children[0])),404)
+        assert expect(client.get(b),200)['items']==[]
+        print('PASS | Twin isolation, ownership and idempotency')
+        for change in [dict(simulation_only=False),dict(observed_at=(birth-timedelta(seconds=1)).isoformat()),
+                       dict(observed_at=(now+timedelta(days=1)).isoformat()),dict(observed_at='2020-01-01T00:00:00'),
+                       dict(recorded_by=' '),dict(patient_id=str(p))]:
+            expect(post(a,dict(panel,**change)),422)
+        for readings in [{},{'oxygen_saturation':101},{'heart_rate':True},{'grunting':' '},
+                         {'maternal_pulse':88},{'neonatal_weight':-1}]:
+            expect(post(a,dict(panel,readings=readings)),422)
+        result=expect(client.get(a),200)
+        assert len(result['fields'])==14 and len(result['items'])==1
+        assert result['items'][0]['readings']['heart_rate']['value']==120
+        print('PASS | Validation and history')
+        for i in range(10):
+            expect(post(a,dict(panel,observed_at=(birth+timedelta(minutes=11+i)).isoformat(),readings={'heart_rate':i})),201)
+        first=expect(client.get(a),200)
+        second=expect(client.get(a+'?page=2'),200)
+        assert first['more'] and len(first['items'])==10 and second['items'][0]['id']==str(key)
+        assert first['items'][-1]['readings']['heart_rate']['value']==0
+        expect(post(b,panel),201)
+        components=dict(apgar_appearance=0,apgar_pulse=1,apgar_grimace=2,apgar_activity=1,apgar_respiration=2)
+        assessment=dict(recorded_by="Synthetic",simulation_only=True,minutes_after_birth=1,components=components)
+        apkey=uuid4()
+        assert expect(post(a,assessment,apkey),201)["created"]
+        assert not expect(post(a,assessment,apkey),200)["created"]
+        expect(post(a,assessment),409)
+        expect(post(a,dict(assessment,minutes_after_birth=5),apkey),409)
+        for bad in [-1,3,False,1.5,"1"]:
+            expect(post(a,dict(assessment,components=dict(components,apgar_pulse=bad))),422)
+        for change in [dict(components={}),dict(components=dict(components,extra=1)),dict(minutes_after_birth=3),
+                       dict(observed_at=panel["observed_at"]),dict(simulation_only=False),dict(recorded_by=" ")]:
+            expect(post(a,dict(assessment,**change)),422)
+        expect(post(b,assessment),201)
+        zero=dict.fromkeys(components,0)
+        expect(post(a,dict(assessment,minutes_after_birth=5,components=zero)),201)
+        expect(post(b,dict(assessment,minutes_after_birth=5,components=dict.fromkeys(components,2))),201)
+        def scores(path):
+            items=expect(client.get(path),200)["items"]
+            items+=expect(client.get(path+"?page=2"),200)["items"]
+            return [r for r in items if "apgar_total" in r]
+        left,right=scores(a),scores(b)
+        assert [r["apgar_total"] for r in left]==[0,6]
+        assert [r["apgar_total"] for r in right]==[10,6]
+        assert datetime.fromisoformat(left[1]["observed_at"])==birth+timedelta(minutes=1)
+        assert datetime.fromisoformat(right[1]["observed_at"])==birth+timedelta(minutes=2)
+        print("PASS | Apgar totals, exact retries, component validation and twin-specific timestamps")
+
+        if browser is not None:
+            browser(client,p,e,babies,children,outcomes)
+
+        with engine.begin() as c:
+            for stmt in [observations.delete(),observations.update().values(recorded_by='Changed')]:
+                try:
+                    with c.begin_nested():c.execute(stmt)
+                except sa.exc.IntegrityError as exc:
+                    assert exc.orig.sqlstate=='23514'
+                else:raise AssertionError('Immutable operation accepted')
+            correct_delivery_records(c,patient_id=p,pregnancy_id=e,delivery_id=d,scope='delivery',
+                corrected_by='Simulation reviewer',reason='Neonatal history test')
+        expect(post(a,panel),404)
+        expect(client.get(b),404)
+        with engine.connect() as c:
+            assert c.scalar(sa.select(sa.func.count()).select_from(observations))==16
+        print('PASS | Pagination, zero values, immutable history and corrected link protection')
