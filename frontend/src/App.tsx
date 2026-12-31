@@ -1,3 +1,5 @@
+import MedicationFlow from "./MedicationFlow"
+import {Pill as MedIcon} from "lucide-react"
 import Wards from "./Wards"
 import {Hospital as WardIcon,BedDouble as AdmissionIcon} from "lucide-react"
 import PatientProfile from "./PatientProfile";
@@ -53,8 +55,8 @@ type Row = {
 };
 type Status = { database: string; ai: string };
 type Data = { summary: Summary; rows: Row[]; status: Status | null };
-const tabs = ["Overview", "Observations", "System", "Patients", "Alerts", "Wards & Units", "Admissions"];
-const icons = [LayoutDashboard, List, Server, Users, Bell, WardIcon, AdmissionIcon];
+const tabs = ["Overview", "Observations", "System", "Patients", "Alerts", "Wards & Units", "Admissions", "Medications"];
+const icons = [LayoutDashboard, List, Server, Users, Bell, WardIcon, AdmissionIcon, MedIcon];
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 const date = (s: string) =>
   new Date(s).toLocaleString("en-GB", {
@@ -508,7 +510,7 @@ export default function App() {
         </div>
         <nav>
           <small>WORKSPACE</small>
-          {[0, 5, 6, 3, 1, 4, 2].map((i) => {
+          {[0, 7, 5, 6, 3, 1, 4, 2].map((i) => {
             const Icon = icons[i];
             return (
               <button
@@ -603,7 +605,7 @@ export default function App() {
                     "Observation activity",
                     "System status",
                     "Patients",
-                    "Alert centre", "Wards & Units", "Admissions",
+                    "Alert centre", "Wards & Units", "Admissions", "Medications",
                   ][tab]
                 }
               </h1>
@@ -651,6 +653,7 @@ export default function App() {
             </section>
           )}
           {tab === 0 && <button className="wshortcut" onClick={()=>go(5)}><WardIcon size={18}/> Wards &amp; Units →</button>}
+          {tab===7&&<MedicationFlow refresh={refresh}/>}
           {(tab===5||tab===6)&&<Wards registered={registeredMRN} key={tab+registeredMRN} admissions={tab===6} refresh={refresh}/>}
           {tab === 3 && (
             <Directory

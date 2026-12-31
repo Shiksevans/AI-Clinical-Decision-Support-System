@@ -17,7 +17,7 @@ def run_wards(engine,data):
             c.execute(Patient.__table__.insert().values(id=p,medical_record_number="MRN-"+p.hex[:16].upper(),
                 first_name="Synthetic",last_name="Bedtest",sex="Female",date_of_birth=date(1990,1,1),is_active=True))
     from unittest.mock import patch
-    keys={r:dict(name="Test",key=uuid4().hex) for r in ("Doctor","Nurse")}
+    keys={r:dict(name="Test",key=uuid4().hex) for r in ("Doctor","Nurse","Pharmacist")}
     with patch("app.routers.ward_admissions.role_keys",return_value=keys),TestClient(app) as client:
         def send(p,action,version,origin,dest,status,key=None,sim=True):
             res=client.post("/hospital/movements",headers={"Idempotency-Key":str(key or uuid4())},
@@ -103,6 +103,20 @@ def run_wards(engine,data):
         med(a,2,1,"missed",409,target=job)
         med(b,5,0,"given",409,target=job)
         med(a,2,1,"retract",409,target=job)
+        def dispense(patient,mv,slot,status=201,role="Pharmacist",key=None):
+            reply=client.post("/hospital/pharmacy",headers={"X-Ward-Key":keys[role]["key"],"Idempotency-Key":str(key or uuid4())},
+                json=dict(patient_id=str(patient),slot=str(slot),movement=mv,batch="Synthetic",simulation_only=True))
+            assert reply.status_code==status,(reply.status_code,reply.text)
+        med(a,2,1,"given",409,target=job)
+        dispense(a,2,job,403,"Nurse")
+        dispense(a,2,job,403,"Doctor")
+        dispense(b,5,job,409)
+        dispense(a,1,job,409)
+        issue_key=uuid4()
+        dispense(a,2,job,key=issue_key)
+        dispense(a,2,job,200,key=issue_key)
+        dispense(a,2,job,409)
+        assert next(o for o in client.get("/hospital/pharmacy").json()["orders"] if o["id"]==job)["issue"]["batch"]=="Synthetic"
         given=med(a,2,1,"given",target=job)
         med(a,2,2,"withheld",409,target=job)
         corrected=med(a,2,2,"withheld",target=given)
@@ -143,13 +157,20 @@ def run_wards(engine,data):
         spec=dict(agent="Demo A",quantity=3,route="Test",first=start.isoformat(),count=3,hours=2)
         plan("prescribe","Nurse",403,**spec)
         plan("prescribe",status=422,**dict(spec,hours=0))
-        chart=plan("prescribe",**spec)
+        plan("prescribe",status=422,duration=12,**spec)
+        chart=plan("prescribe",duration=6,form="Demo tablet",**spec)
+        assert chart["courses"][0]["form"]=="Demo tablet"
         course=chart["courses"][0]
         sid=course["series"]
         assert len(course["pending"])==3
+        dispense(b,8,course["pending"][0])
+        dispense(b,8,course["pending"][1])
         med(b,8,chart["version"],"given",target=course["pending"][0])
         plan("modify",series=sid,status=409,version=chart["version"],**spec)
         chart=plan("modify",series=sid,**dict(spec,agent="Demo B",quantity=4,route="Changed",hours=4))
+        dispense(b,8,course["pending"][2],409)
+        fresh=chart["courses"][0]["pending"][0]
+        med(b,8,chart["version"],"given",409,target=fresh)
         assert chart["courses"][0]["agent"]=="Demo B"
         plan("hold",series=sid)
         plan("hold",series=sid,status=409)
@@ -169,7 +190,7 @@ def run_wards(engine,data):
         nursing_post(a,2,6,"cancel",target=task)
         assert len(client.get("/hospital/station/ICU").json()["items"])==7
         print("PASS | Nursing history, shifts, SBAR, retries, transfer, task ownership and readmission")
-    for table in ("ward_rx_events","ward_medication_log","ward_nursing","ward_occupancy","ward_movements","ward_bed_events"):
+    for table in ("ward_dispenses","ward_rx_events","ward_medication_log","ward_nursing","ward_occupancy","ward_movements","ward_bed_events"):
         try:
             with engine.begin() as c:c.exec_driver_sql("DELETE FROM "+table)
         except sa.exc.IntegrityError as e:assert e.orig.sqlstate=="23514"

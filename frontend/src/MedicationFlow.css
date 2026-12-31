@@ -1,0 +1,9 @@
+.flow26 .dose26{margin:14px 0;padding:18px;border-radius:12px;border:1px solid var(--wb);border-left:4px solid var(--wa);background:var(--wc)}
+.flow26 .wbar select{flex:1 1 210px;max-width:100%}
+.flow26 .wedit textarea,.flow26 .wedit input:not([type=checkbox]){background:transparent;color:inherit;max-width:100%;width:100%;min-width:0;box-sizing:border-box}
+.flow26 .wedit textarea{border:1px solid var(--wb);padding:10px;min-height:76px;border-radius:8px;font:inherit}
+.flow26 .wedit label{min-width:0}
+.flow26 input[type=checkbox]{width:18px;min-height:18px;vertical-align:middle}
+.flow26 .wbar button{white-space:normal}
+.flow26 .rx26 article{border-left:3px solid var(--wa);padding:12px;margin:12px 0;background:var(--wc)}
+.flow26 .rx26 summary{cursor:pointer}

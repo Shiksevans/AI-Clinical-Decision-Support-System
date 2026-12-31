@@ -13,7 +13,7 @@ order. Retract an incorrect allergy with a reason. All earlier entries remain in
 Orders follow transfers and leave the active roster on discharge. Allergy documentation is patient-wide.
 The chart printout is the last loaded snapshot. No real patient data or clinical use.
 
-## Block 26B
+## Block 26C
 
 Local synthetic training only. The installer creates Doctor and Nurse keys under
 WardLight_Training in the Windows user profile. Anyone with access to that profile
@@ -30,3 +30,15 @@ schedule describes the latest batch. Review all individual times below.
 A nurse acknowledges the latest change and records outcomes. Acknowledgement is
 documentary and does not block entries. A doctor reconciles by comparing the list
 with simulated records and recording findings. This does not change the orders.
+
+## Simulation dispensing
+
+Medications in the sidebar opens Doctor, Pharmacy and Nurse workspaces. Pick an admitted patient.
+Use a fictional medication, product form, demo units per dose, route, start time and schedule.
+Recurring duration starts at the first dose and excludes the end time. One issue covers one
+scheduled dose in full. Pharmacist key required. The issue record includes batch, time and actor.
+A transfer updates the queue. A cancelled slot cannot authorize a new order. Cancellation
+does not reverse a prior issue. Inventory and physical returns are outside this simulator.
+The Nurse key can record Given only for an issued dose. No real dispensing, patient use or
+automated clinical checks. The chart records submission time. Roles are shared training keys
+on one Windows profile. Read access is local and unrestricted.

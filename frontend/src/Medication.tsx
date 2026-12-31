@@ -3,15 +3,15 @@ import {useEffect,useRef,useState} from "react"
 import "./Medication.css"
 type Person={id:string;first_name:string;last_name:string;medical_record_number:string;bed:string|null;version:number;is_active:boolean}
 type Row={patient_id:string;bed:string;movement:number;admission:number;version:number}
-type EventRow={patient_id:string;id:string;kind:string;bed:string;created:string;author:string;note:string;agent:string|null;quantity:number|null;route:string|null;due:string|null;target:string|null;seq:number}
+type EventRow={form?:string;issue?:{batch:string;issued:string;pharmacist:string}|null;patient_id:string;id:string;kind:string;bed:string;created:string;author:string;note:string;agent:string|null;quantity:number|null;route:string|null;due:string|null;target:string|null;seq:number}
 type Board={roster:Row[];items:EventRow[];unit:string}
 const stamp=(t:string)=>new Date(t).toLocaleString("en-GB",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"})
 const name=(p:Person)=>p.first_name+" "+p.last_name
-const detail=(e:EventRow)=>e.kind==="order"?e.agent+" · "+e.quantity+" demo units · "+e.route+" · "+stamp(e.due!):e.agent
+const detail=(e:EventRow)=>e.kind==="order"?e.agent+" · "+(e.form||"Unspecified form")+" · "+e.quantity+" demo units · "+e.route+" · "+stamp(e.due!):e.agent
 function Log({items}:{items:EventRow[]}){
   return <div className="nlog">{!items.length?"No medication entries.":items.map(e=>{
     const prev=items.find(t=>t.id===e.target)
-    return <article key={e.id}><b>#{e.seq} · {e.kind} {prev?"→ #"+prev.seq:""} {detail(e)}</b><small>{stamp(e.created)} EAT · {e.bed} · {e.author}</small><p>{e.note}</p></article>
+    return <article key={e.id}><b>#{e.seq} · {e.kind} {prev?"→ #"+prev.seq:""} {detail(e)}</b><small>{stamp(e.created)} EAT · {e.bed} · {e.author}</small><p>{e.note}</p>{e.issue&&<small>Dispensed by {e.issue.pharmacist} · {stamp(e.issue.issued)} EAT · Batch {e.issue.batch}</small>}</article>
   })}</div>
 }
 export function MedHistory({id}:{id:string}){
@@ -71,7 +71,7 @@ function Editor({edit,close,done}:{edit:Edit;close:()=>void;done:()=>void}){
           <label>One scheduled time · EAT<input type="datetime-local" name="due" required/></label>
         </>}
         {kind==="allergy"&&<label>Synthetic allergen<input name="agent" required maxLength={80}/></label>}
-        {kind==="result"&&<label>Recorded status<select required defaultValue="" name="result"><option value="">Select status</option>{["given","withheld","refused","missed"].map(x=><option key={x}>{x}</option>)}</select></label>}
+        {kind==="result"&&<label>Recorded status<select required defaultValue="" name="result"><option value="">Select status</option>{(order?.issue?["given","withheld","refused","missed"]:["withheld","refused","missed"]).map(x=><option key={x}>{x}</option>)}</select></label>}
 
         <label>{kind==="allergy"?"Reported reaction":kind==="order"?"Order note":"Reason or correction note"}<textarea name="note" maxLength={1000} required/></label>
         <button className="wa">Review entry</button>
@@ -81,7 +81,7 @@ function Editor({edit,close,done}:{edit:Edit;close:()=>void;done:()=>void}){
     <button disabled={busy} onClick={close}>Close</button>{error&&<p role="alert">{error}</p>}
   </div>
 }
-export default function Medication({unit,people,focus,refresh}:{unit:string;people:Person[];focus:string;refresh:number}){
+export default function Medication({unit,people,focus,refresh,nurseOnly=false,afterSave}:{nurseOnly?:boolean;afterSave?:()=>void;unit:string;people:Person[];focus:string;refresh:number}){
   const [b,set]=useState<Board>()
   const [error,fail]=useState(false)
   const [edit,change]=useState<Edit>()
@@ -118,14 +118,14 @@ export default function Medication({unit,people,focus,refresh}:{unit:string;peop
     {patient&&<><h4>Reported allergies</h4>{!allergies.length&&<p>None documented · allergy status unknown</p>}
       {allergies.map(a=><article key={a.id}><b>{a.agent}</b> · {a.note} · {a.author}
       {!edit&&<button disabled={!patient.is_active} onClick={()=>change({row:rows[0],p:patient,kind:"retract",target:a})}>Retract entry</button>}</article>)}</>}
-    {edit?<Editor edit={edit} close={()=>change(undefined)} done={()=>{change(undefined);tell("Saved to simulation history");set(undefined);bump(v=>v+1)}}/>:<>
+    {edit?<Editor edit={edit} close={()=>change(undefined)} done={()=>{change(undefined);tell("Saved to simulation history");afterSave?.();set(undefined);bump(v=>v+1)}}/>:<>
       <div className="wbuttons">
         {patient&&<>
         <button disabled={!patient.is_active} onClick={()=>change({row:rows[0],p:patient,kind:"allergy"})}>Record allergy</button>
         <button onClick={()=>{document.body.classList.add("print26");try{window.print()}finally{document.body.classList.remove("print26")}}}>Print medication chart</button></>}
         <button onClick={()=>{set(undefined);bump(v=>v+1)}}>Refresh chart</button>
       </div>
-      {patient&&<Prescriptions key={patient.id} label={name(patient)+" · "+patient.medical_record_number+" · "+patient.bed} id={patient.id} enabled={patient.is_active} movement={rows[0].movement} version={rows[0].version} reload={()=>{set(undefined);tell("Prescription record saved");bump(v=>v+1)}}/>}
+      {patient&&!nurseOnly&&<Prescriptions key={patient.id} label={name(patient)+" · "+patient.medical_record_number+" · "+patient.bed} id={patient.id} enabled={patient.is_active} movement={rows[0].movement} version={rows[0].version} reload={()=>{set(undefined);tell("Prescription record saved");bump(v=>v+1)}}/>}
       <h4>{open.length} outstanding · {open.filter(overdue).length} overdue</h4>
       {!focus&&<p>Select a patient above to record an entry.</p>}
       {(focus?orders:open).map(o=>{
@@ -133,8 +133,9 @@ export default function Medication({unit,people,focus,refresh}:{unit:string;peop
         const row=rows.find(r=>r.patient_id===o.patient_id)!
         const p=person(row)!
         return <article key={o.id}><b>{row.bed} · {name(p)} · #{o.seq}</b><p>{detail(o)} EAT</p>
+          {o.issue?<small>Dispensed · {o.issue.pharmacist} · Batch {o.issue.batch} · {stamp(o.issue.issued)} EAT</small>:o===item?<small>Awaiting pharmacy · Given unavailable</small>:null}
           <strong>{o===item?(overdue(o)?"Overdue":"Scheduled"):item.kind}</strong> · {item.note}
-          {patient&&item.kind!=="cancelled"&&<button disabled={!p.is_active} onClick={()=>change({row,p,kind:"result",target:item,order:o})}>{item===o?"Record status":"Correct status"}</button>}</article>
+          {patient&&item.kind!=="cancelled"&&<button disabled={!p.is_active} onClick={()=>change({row,p,kind:"result",target:item,order:o})}>{item===o?(o.issue?"Record administration":"Record non-administration"):"Correct status"}</button>}</article>
       })}
       {patient&&<><h4>Current admission and allergy history</h4><Log items={items}/></>}
     </>}

@@ -112,3 +112,16 @@ rx_events = sa.Table("ward_rx_events", Base.metadata,
     sa.CheckConstraint("""simulation_only AND seq>0 AND length(trim(actor))>0 AND length(trim(reason))>0
       AND action IN ('prescribe','modify','hold','resume','discontinue','renew','acknowledge','reconcile')""",name="ck_rx_event"),
 )
+
+dispenses = sa.Table("ward_dispenses", Base.metadata,
+    sa.Column("id",sa.Uuid,primary_key=True),
+    sa.Column("slot",sa.Uuid,sa.ForeignKey("ward_medication_log.id"),nullable=False,unique=True),
+    sa.Column("patient_id",sa.Uuid,nullable=False),
+    sa.Column("movement",sa.Integer,nullable=False),
+    sa.Column("pharmacist",sa.String(100),nullable=False),
+    sa.Column("batch",sa.String(80),nullable=False),
+    sa.Column("issued",sa.DateTime(timezone=True),nullable=False,server_default=sa.func.now()),
+    sa.Column("simulation_only",sa.Boolean,nullable=False),
+    sa.ForeignKeyConstraint(["patient_id","movement"],["ward_movements.patient_id","ward_movements.seq"]),
+    sa.CheckConstraint("simulation_only AND length(trim(batch))>0 AND length(trim(pharmacist))>0",name="ck_dispense"),
+)

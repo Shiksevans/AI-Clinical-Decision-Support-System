@@ -248,7 +248,20 @@ def med_rows(db,ids):
     query=sa.select(med_log,moves.c.destination.label("bed")).select_from(med_log.join(moves,
         sa.and_(moves.c.patient_id==med_log.c.patient_id,moves.c.seq==med_log.c.movement))).where(
         med_log.c.patient_id.in_(ids)).order_by(med_log.c.created.desc(),med_log.c.seq.desc())
-    return [dict(row) for row in db.execute(query).mappings()]
+    rows=[dict(row) for row in db.execute(query).mappings()]
+    issued={d["slot"]:dict(d) for d in db.execute(sa.select(dispenses).where(dispenses.c.patient_id.in_(ids))).mappings()}
+    info={}
+    for d in db.execute(sa.select(rx_events.c.detail).where(rx_events.c.patient_id.in_(ids)).order_by(rx_events.c.seq)).scalars():
+        after=d.get("after")
+        if after:
+            for slot in after["slots"]:
+                info.setdefault(slot,dict(form=after.get("form"),duration=after.get("duration"),hours=after.get("hours"),count=after.get("count")))
+    for row in rows:
+        if row["kind"]=="order":
+            row.update(info.get(str(row["id"]),{}))
+            row["issue"]=issued.get(row["id"])
+    return rows
+
 
 
 @router.get("/emar/history/{patient_id}")
@@ -334,6 +347,8 @@ class Prescription(BaseModel):
     quantity:StrictInt|None=None
     route:str|None=None
     first:AwareDatetime|None=None
+    form:str|None=None
+    duration:StrictInt|None=None
     hours:StrictInt|None=None
     count:StrictInt|None=None
 
@@ -387,6 +402,10 @@ def rx_save(payload:Prescription,request:Request,response:Response,key:UUID=Head
     if not x.simulation_only or not key.int or not 0<len(x.reason)<=1000 or chr(0) in x.reason or (x.series is None)!=(a in ("prescribe","reconcile")):
         raise HTTPException(422,"Check action, simulation, target and reason")
     schedule=a in ("prescribe","modify","resume","renew")
+    if x.form is not None and (a not in ("prescribe","modify") or not 1<=len(x.form)<=50 or chr(0) in x.form):
+        raise HTTPException(422,"Check product form")
+    if x.duration is not None and (not schedule or not x.hours or x.hours<1 or not 1<=x.duration<=34560 or x.count!=(x.duration+x.hours-1)//x.hours):
+        raise HTTPException(422,"Duration and interval do not match dose count")
     if schedule:
         if not x.first or not x.count or not 1<=x.count<=48 or x.hours is None or not 0<=x.hours<=720 or (x.count>1 and not x.hours):
             raise HTTPException(422,"Choose 1–48 slots and a whole-hour interval for repeated entries")
@@ -440,7 +459,9 @@ def rx_save(payload:Prescription,request:Request,response:Response,key:UUID=Head
                     slots=list(old["slots"]) if a=="renew" else []
                     for i in range(x.count):
                         slots.append(log("order",agent=new["agent"],quantity=new["quantity"],route=new["route"],due=start+timedelta(hours=i*x.hours)))
-                    new.update(first=start.isoformat(),count=x.count,hours=x.hours,slots=slots)
+                    new.update(form=x.form or (old or {}).get("form"),duration=x.duration,first=start.isoformat(),count=x.count,hours=x.hours,slots=slots)
+                if not schedule:
+                    new.update(form=old.get("form"),duration=old.get("duration"))
                 new["state"]={"hold":"held","discontinue":"stopped"}.get(a,"active")
                 detail.update(series=str(x.series or new["slots"][0]),after=new)
             db.execute(rx_events.insert().values(id=key,patient_id=pid,movement=mv,seq=x.revision+1,action=a,
@@ -449,3 +470,53 @@ def rx_save(payload:Prescription,request:Request,response:Response,key:UUID=Head
         raise HTTPException(409,"Chart or admission changed. Refresh.") from exc
     except OverflowError as exc:raise HTTPException(422,"Schedule outside date range") from exc
     return dict(id=key,simulation_only=True)
+
+
+from app.models.ward_admissions import dispenses
+
+
+class Issue(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    patient_id:UUID
+    movement:StrictInt
+    slot:UUID
+    batch:str
+    simulation_only:StrictBool
+
+
+@router.post("/pharmacy",status_code=201)
+def pharmacy_issue(payload:Issue,request:Request,response:Response,key:UUID=Header(alias="Idempotency-Key"),db:Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    actor=actor_for(request,("Pharmacist",))
+    if not key.int or not payload.simulation_only or not 0<payload.movement<2147483648 or not 1<=len(payload.batch)<=80 or chr(0) in payload.batch:
+        raise HTTPException(422,"Check batch and simulation details")
+    values=dict(payload.model_dump(),id=key,pharmacist=actor)
+    try:
+        with db.begin():
+            db.execute(sa.select(patients.c.id).where(patients.c.id==payload.patient_id).with_for_update())
+            old=db.execute(sa.select(dispenses).where(dispenses.c.id==key)).mappings().one_or_none()
+            if old:
+                if any(old[k]!=v for k,v in values.items()):raise HTTPException(409,"Conflicting retry")
+                response.status_code=200
+            else:db.execute(dispenses.insert().values(**values))
+    except sa.exc.IntegrityError as exc:
+        raise HTTPException(409,"Order already issued or no longer available. Refresh the queue.") from exc
+    return dict(id=key,slot=payload.slot,simulation_only=True)
+
+
+@router.get("/pharmacy")
+def pharmacy_queue(response:Response,db:Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    db.execute(sa.text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+    roster=[dict(r) for r in db.execute(sa.text("""
+      SELECT o.patient_id AS id,o.bed,b.unit,b.label,p.first_name,p.last_name,p.medical_record_number,p.is_active,
+       max(m.seq) AS version,max(m.seq) FILTER(WHERE action='admit') AS admission,
+       (SELECT coalesce(max(seq),0) FROM ward_medication_log l WHERE l.patient_id=o.patient_id) AS chart_version
+      FROM ward_occupancy o JOIN ward_beds b ON b.code=o.bed JOIN ward_movements m ON m.patient_id=o.patient_id
+      JOIN patients p ON p.id=o.patient_id GROUP BY o.patient_id,o.bed,b.unit,b.label,p.id ORDER BY o.bed""")).mappings()]
+    starts={p["id"]:p["admission"] for p in roster}
+    rows=med_rows(db,list(starts))
+    taken={r["target"] for r in rows if r["target"]}
+    queue=[r for r in rows if r["kind"]=="order" and r["id"] not in taken and r["movement"]>=starts[r["patient_id"]]]
+    allergies=[r for r in rows if r["kind"]=="allergy" and r["id"] not in taken]
+    return dict(simulation_only=True,people=roster,orders=sorted(queue,key=lambda e:e["due"]),allergies=allergies)
