@@ -1,3 +1,5 @@
+import ChartWorkspace from "./ChartWorkspace"
+import Doctor from "./Doctor"
 import Actions from "./ProfileActions";
 import { useEffect, useRef, useState } from "react";
 import { UserRound, X, ChevronRight } from "lucide-react";
@@ -275,6 +277,16 @@ function Profile({ id, close }: { id: string; close: () => void }) {
   const [version, update] = useState(0);
   const [person, change] = useState<Person>();
   const dialog = useRef<HTMLDialogElement>(null);
+  const [compact35,size35]=useState(false)
+  const dirty35=useRef(false)
+  useEffect(()=>{
+    function warn(e:BeforeUnloadEvent){if(dirty35.current){e.preventDefault();e.returnValue=""}}
+    window.addEventListener("beforeunload",warn)
+    return ()=>window.removeEventListener("beforeunload",warn)
+  },[])
+  function exit35(){
+    if(!busy&&(!dirty35.current||window.confirm("Close patient chart? Any unsaved entries will be lost.")))close()
+  }
   const [page, move] = useState(0);
   const { value: original, status } = useData<Person>(
     patientCollection + encodeURIComponent(id),
@@ -292,11 +304,11 @@ function Profile({ id, close }: { id: string; close: () => void }) {
   return (
     <dialog
       ref={dialog}
-      className="registration profile-sheet"
-      aria-label="Patient profile"
+      className={"registration profile-sheet chartSheet35"+(compact35?" compact35":"")}
+      aria-label="Patient profile" onChangeCapture={()=>{dirty35.current=true}}
       onCancel={(e) => {
         e.preventDefault();
-        if (!busy) close();
+        exit35();
       }}
     >
       <div className="form-head">
@@ -304,7 +316,8 @@ function Profile({ id, close }: { id: string; close: () => void }) {
           <UserRound />
           Patient profile
         </h2>
-        <button disabled={busy} aria-label="Close profile" onClick={close}>
+        <button type="button" className="size35" onClick={()=>size35(v=>!v)}>{compact35?"Full screen":"Compact"}</button>
+        <button disabled={busy} aria-label="Close profile" onClick={exit35}>
           <X />
         </button>
       </div>
@@ -313,6 +326,7 @@ function Profile({ id, close }: { id: string; close: () => void }) {
         {status}
         {p && (
           <>
+            <ChartWorkspace key={p.id} p={p} busy={busy} doctor={<Doctor embedded35 key={p.id} id={p.id} name={p.full_name} allergies={p.allergies} history={p.medical_history}/>}>
             <h2>{p.full_name}</h2>
             <p>
               {p.medical_record_number} · {p.is_active ? "Active" : "Inactive"}
@@ -357,6 +371,7 @@ function Profile({ id, close }: { id: string; close: () => void }) {
               page={page}
               move={move}
             />
+          </ChartWorkspace>
           </>
         )}
       </div>
