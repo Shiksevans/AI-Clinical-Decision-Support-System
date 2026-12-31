@@ -6,6 +6,23 @@ ROOT=Path(__file__).resolve().parent
 FRONT=ROOT/'frontend'
 
 
+def ready(obj):
+    if not isinstance(obj,dict) or obj.get("simulation_only") is not True:
+        return False
+    beds=obj.get("beds")
+    if not isinstance(beds,list) or not beds:
+        return False
+    codes=set()
+    for bed in beds:
+        if not isinstance(bed,dict) or bed.get("state") not in ("available","cleaning","maintenance","reserved","inactive"):
+            return False
+        code=bed.get("code")
+        if not isinstance(code,str) or not code.strip() or code in codes:
+            return False
+        codes.add(code)
+    return True
+
+
 def launch():
     npm=shutil.which("npm.cmd" if os.name=="nt" else "npm")
     if not npm:raise RuntimeError("npm required")
@@ -34,7 +51,7 @@ server.printUrls();
                     try:
                         with opener.open(url+("/api" if api else "")+"/hospital/wards",timeout=3) as response:
                             obj=json.load(response)
-                        if obj["simulation_only"] and len(obj["beds"])==154 and all("state" in b for b in obj["beds"]) and p.poll() is None:
+                        if ready(obj) and p.poll() is None:
                             return url
                     except (OSError,ValueError,KeyError):pass
                     time.sleep(.5)
