@@ -55,7 +55,45 @@ def run_wards(engine,data):
         send(b,"admit",2,None,"ED-01",201)
         send(b,"discharge",3,"ED-01",None,201)
         print("PASS | Occupied bed protection, stale status, blocked admissions, release and reuse")
-    for table in ("ward_occupancy","ward_movements","ward_bed_events"):
+        def nursing_post(patient,move,version,kind,expected=201,key=None,**values):
+            payload=dict(patient_id=str(patient),movement=move,version=version,kind=kind,
+                         day="2026-12-31",shift="Night",author="Demo",body="Demo entry",simulation_only=True)
+            payload.update(values)
+            res=client.post("/hospital/nursing",headers={"Idempotency-Key":str(key or uuid4())},json=payload)
+            assert res.status_code==expected,(res.status_code,res.text)
+            if expected<300:return res.json()["id"]
+        due="2026-12-31T22:00:00+03:00"
+        key=uuid4()
+        nursing_post(a,2,0,"assign",key=key)
+        nursing_post(a,2,0,"assign",200,key=key)
+        nursing_post(a,2,0,"note",409,key=key)
+        nursing_post(a,2,1,"note",422,simulation_only=False)
+        nursing_post(a,1,1,"note",409)
+        nursing_post(a,2,1,"note")
+        nursing_post(a,2,2,"sbar",422)
+        nursing_post(a,2,2,"sbar",background="B",assessment="A",recommendation="R")
+        nursing_post(a,2,3,"observation",422,due="2026-12-31T12:00:00")
+        job=nursing_post(a,2,3,"observation",due=due)
+        nursing_post(a,2,4,"complete",target=job)
+        nursing_post(a,2,5,"cancel",409,target=job)
+        task=nursing_post(a,2,5,"task",due=due)
+        nursing_post(b,4,0,"note",409)
+        send(b,"admit",4,None,"ED-02",201)
+        nursing_post(b,5,0,"complete",409,target=task)
+        old=nursing_post(b,5,0,"task",due=due)
+        send(b,"transfer",5,"ED-02","ED-03",201)
+        nursing_post(b,5,1,"note",409)
+        assert client.get("/hospital/station/ED").json()["items"][0]["id"]==old
+        send(b,"discharge",6,"ED-03",None,201)
+        send(b,"admit",7,None,"ED-02",201)
+        nursing_post(b,8,1,"complete",409,target=old)
+        assert not client.get("/hospital/station/ED").json()["items"]
+        assert len(client.get("/hospital/nursing/"+str(b)).json()["items"])==1
+        send(b,"discharge",8,"ED-02",None,201)
+        nursing_post(a,2,6,"cancel",target=task)
+        assert len(client.get("/hospital/station/ICU").json()["items"])==7
+        print("PASS | Nursing history, shifts, SBAR, retries, transfer, task ownership and readmission")
+    for table in ("ward_nursing","ward_occupancy","ward_movements","ward_bed_events"):
         try:
             with engine.begin() as c:c.exec_driver_sql("DELETE FROM "+table)
         except sa.exc.IntegrityError as e:assert e.orig.sqlstate=="23514"

@@ -1,3 +1,4 @@
+import Nursing,{NursingHistory} from "./Nursing"
 import {useEffect,useRef,useState} from "react"
 import {BedDouble,ArrowLeft,ArrowRight,Hospital,Search} from "lucide-react"
 import PatientProfile from "./PatientProfile"
@@ -151,6 +152,7 @@ export default function Wards({admissions,refresh,registered=""}:{admissions:boo
   const [unit,choose]=useState("")
   const [dep,filter]=useState("")
   const [q,search]=useState(registered)
+  const [station,openStation]=useState(false)
   const [bedEdit,manage]=useState<Bed>()
   const [page,go]=useState(0)
   const [list,show]=useState(admissions)
@@ -161,7 +163,7 @@ export default function Wards({admissions,refresh,registered=""}:{admissions:boo
   const [notice,tell]=useState("")
   function load(){bump(v=>v+1);history("");go(0)}
   function navigate(code:string,directory:boolean){
-    choose(code);show(directory);search("");go(0);history("");scope("all");tell("")
+    openStation(false);choose(code);show(directory);search("");go(0);history("");scope("all");tell("")
   }
   useEffect(()=>{
     const ac=new AbortController()
@@ -231,9 +233,11 @@ export default function Wards({admissions,refresh,registered=""}:{admissions:boo
       </div>:<>
         {!list&&selected&&<>
           <div className="wbar">
+            <button className="wa" onClick={()=>openStation(!station)}>{station?"Hide nursing station":"Nursing station"}</button>
             <Handover label={selected.label} beds={here} roster={here.flatMap(b=>active.filter(p=>p.bed===b.code))}/>
             <small>Today · {daily.admit||0} admissions · {daily.incoming||0} transfers in · {daily.outgoing||0} out · {daily.internal||0} bed moves · {daily.discharge||0} discharges</small>
           </div>
+          {station&&<Nursing key={unit} unit={unit} people={active.filter(p=>inUnit(p,unit))} refresh={refresh+version} reload={load}/>}
           <div className="map24">{here.map(b=>{
             const person=active.find(p=>p.bed===b.code)
             return person?<div key={b.code} data-state="occupied">
@@ -254,7 +258,7 @@ export default function Wards({admissions,refresh,registered=""}:{admissions:boo
             {p.bed&&<button disabled={!!error} onClick={()=>change({p,action:"discharge"})}>Discharge</button>}
             <button onClick={()=>history(view===p.id?"":p.id)}>History</button>
           </div>
-          {view===p.id&&<History id={p.id}/>}
+          {view===p.id&&<><History id={p.id}/><NursingHistory id={p.id}/></>}
         </div>)}
         {rows.length>12&&<div className="wbar"><button disabled={!page} onClick={()=>go(page-1)}>Previous</button>Page {page+1} of {Math.ceil(rows.length/12)}<button disabled={(page+1)*12>=rows.length} onClick={()=>go(page+1)}>Next</button></div>}
       </>}

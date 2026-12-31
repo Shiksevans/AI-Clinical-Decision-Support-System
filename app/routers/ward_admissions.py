@@ -131,3 +131,87 @@ def set_state(code:str,payload:BedUpdate,db:Session=Depends(get_db)):
     except sa.exc.IntegrityError as exc:
         raise HTTPException(409,"Bed occupied or status changed. Refresh and review.") from exc
     return dict(code=code,state=payload.state,version=payload.version+1,simulation_only=True)
+
+
+from datetime import date
+from pydantic import AwareDatetime
+from app.models.ward_admissions import nursing
+
+
+class NursingEntry(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    patient_id:UUID
+    movement:StrictInt
+    version:StrictInt
+    kind:Literal["assign","note","task","observation","sbar","complete","cancel"]
+    shift:Literal["Morning","Afternoon","Night"]
+    day:date
+    author:str
+    body:str
+    background:str|None=None
+    assessment:str|None=None
+    recommendation:str|None=None
+    due:AwareDatetime|None=None
+    target:UUID|None=None
+    simulation_only:StrictBool
+
+    @field_validator("author","body","background","assessment","recommendation")
+    @classmethod
+    def text(cls,v,info):
+        if v is not None and (not v or chr(0) in v or len(v)>(100 if info.field_name=="author" else 2000)):
+            raise ValueError("Enter valid text")
+        return v
+
+
+@router.get("/nursing/{patient_id}")
+def nursing_log(patient_id:UUID,response:Response,db:Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    rows=db.execute(sa.select(nursing,moves.c.destination.label("bed")).select_from(
+        nursing.join(moves,sa.and_(moves.c.patient_id==nursing.c.patient_id,moves.c.seq==nursing.c.movement)))
+        .where(nursing.c.patient_id==patient_id).order_by(nursing.c.seq.desc())).mappings()
+    return dict(simulation_only=True,items=[dict(r) for r in rows])
+
+
+@router.get("/station/{unit}")
+def station(unit:str,response:Response,db:Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    if not unit.isascii() or not unit.isalnum() or len(unit)>16:raise HTTPException(422,"Invalid ward")
+    db.execute(sa.text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+    roster=db.execute(sa.text("""
+        SELECT o.patient_id, o.bed, max(m.seq) AS movement,
+          max(m.seq) FILTER (WHERE m.action='admit') AS admission,
+          (SELECT coalesce(max(n.seq),0) FROM ward_nursing n WHERE n.patient_id=o.patient_id) AS version
+        FROM ward_occupancy o JOIN ward_beds b ON b.code=o.bed JOIN ward_movements m ON m.patient_id=o.patient_id
+        WHERE b.unit=:unit GROUP BY o.patient_id,o.bed ORDER BY o.bed
+    """),dict(unit=unit)).mappings().all()
+    events=db.execute(sa.text("""
+        SELECT n.*,m.destination AS bed FROM ward_nursing n JOIN ward_movements m
+          ON m.patient_id=n.patient_id AND m.seq=n.movement
+        JOIN ward_occupancy o ON o.patient_id=n.patient_id JOIN ward_beds b ON b.code=o.bed
+        WHERE b.unit=:unit AND n.movement >= (SELECT max(seq) FROM ward_movements a
+          WHERE a.patient_id=n.patient_id AND a.action='admit') ORDER BY n.created DESC,n.seq DESC
+    """),dict(unit=unit)).mappings().all()
+    return dict(unit=unit,simulation_only=True,roster=[dict(r) for r in roster],items=[dict(r) for r in events])
+
+
+@router.post("/nursing",status_code=201)
+def record_nursing(payload:NursingEntry,response:Response,key:UUID=Header(alias="Idempotency-Key"),db:Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    fields=[payload.background,payload.assessment,payload.recommendation]
+    if (not payload.simulation_only or not key.int or not 0<=payload.version<2147483647
+        or not 0<payload.movement<2147483648 or (payload.kind in ("task","observation"))!=(payload.due is not None)
+        or (payload.kind in ("complete","cancel"))!=(payload.target is not None)
+        or (not all(fields) if payload.kind=="sbar" else any(fields))):
+        raise HTTPException(422,"Check nursing entry fields")
+    data=dict(payload.model_dump(exclude={"version"}),id=key,seq=payload.version+1)
+    try:
+        with db.begin():
+            db.execute(sa.select(patients.c.id).where(patients.c.id==payload.patient_id).with_for_update())
+            old=db.execute(sa.select(nursing).where(nursing.c.id==key)).mappings().one_or_none()
+            if old:
+                if any(old[k]!=v for k,v in data.items()):raise HTTPException(409,"Conflicting retry")
+                response.status_code=200
+            else:db.execute(nursing.insert().values(**data))
+    except sa.exc.IntegrityError as e:
+        raise HTTPException(409,"Admission, task or record changed. Refresh the nursing station.") from e
+    return dict(id=key,simulation_only=True)
