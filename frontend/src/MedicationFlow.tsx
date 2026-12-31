@@ -3,7 +3,7 @@ import Medication from "./Medication"
 import Prescriptions from "./Prescriptions"
 import "./MedicationFlow.css"
 type P={id:string;bed:string;version:number;first_name:string;last_name:string;medical_record_number:string;is_active:boolean;chart_version:number;unit:string;label:string}
-type Slot={patient_id:string;agent:string;quantity:number;route:string;form?:string;duration?:number;hours?:number;count?:number;due:string;id:string;seq:number;author:string;note:string;issue:null|{batch:string;issued:string;pharmacist:string}}
+type Slot={patient_id:string;agent:string;dose_unit?:string;bd_second?:string;daily_first?:string;quantity:number;route:string;form?:string;duration?:number;hours?:number;count?:number;due:string;id:string;seq:number;author:string;note:string;issue:null|{batch:string;issued:string;pharmacist:string}}
 type Snapshot={people:P[];orders:Slot[];allergies:Slot[]}
 const who=(p:P)=>p.first_name+" "+p.last_name
 const when=(d:string)=>new Date(d).toLocaleString("en-GB",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"})+" EAT"
@@ -62,7 +62,7 @@ export default function MedicationFlow({refresh}:{refresh:number}){
   const pharmacy=mode==="Pharmacy"
   const list=orders.filter(o=>matches.some(p=>p.id===o.patient_id)&&!!o.issue===(tab==="Dispensed"))
   return <div className="ward23 flow26">
-    <small>Simulation only · Current admissions · Fictional products and units · No dose, allergy or interaction checks.</small>
+    <small>Simulation only · Current admissions · Training catalogue only · No dose, allergy or interaction checks.</small>
     <div className="wbar">{["Doctor","Pharmacy","Nurse"].map((t,i)=><button key={t} className={t===mode?"wa":""} aria-pressed={t===mode} onClick={()=>{view(t);open("");tell("");search("");filter("");status("Awaiting pharmacy")}}>{i+1}. {t} · {["Prescribe","Dispense","Administer"][i]}</button>)}
       <button onClick={reload}>Refresh queue</button></div>
     <p>{pending} awaiting pharmacy · {orders.length-pending} dispensed and awaiting an outcome</p>
@@ -81,8 +81,8 @@ export default function MedicationFlow({refresh}:{refresh:number}){
         const p=people.find(p=>p.id===o.patient_id)!
         return <article key={o.id} className="dose26">
           <b>{p.bed} · {who(p)} · {p.medical_record_number}</b><small>Order #{o.seq} · {o.author} · Due {when(o.due)}</small>
-          <h3>{o.agent} · {o.form||"Form unspecified"} · {o.quantity} demo units · {o.route}</h3>
-          <p>{o.hours?"Every "+o.hours+" h":"Single dose"} {o.duration?" · "+o.duration+" h duration":""} · {o.note}</p>
+          <h3>{o.agent} · {o.form||"Form unspecified"} · {o.quantity} {o.dose_unit||"demo units"} · {o.route}</h3>
+          <p>{o.bd_second?"BD · twice daily at "+o.daily_first+" and "+o.bd_second+" EAT":o.hours?"Every "+o.hours+" h":"Single dose"} {o.duration?" · "+(o.bd_second?o.duration/24+" days":o.duration+" h duration"):""} · {o.note}</p>
           <p>Reported allergies · {alerts(p)}</p>
           {o.issue?<p>Dispensed · {o.issue.pharmacist} · Batch {o.issue.batch} · {when(o.issue.issued)}</p>:
             slot===o.id?<Issue p={p} slot={o} close={()=>open("")} finish={()=>{tell("Dispensed · "+who(p)+" · "+o.agent+" · "+when(o.due));reload()}}/>:

@@ -42,3 +42,11 @@ does not reverse a prior issue. Inventory and physical returns are outside this 
 The Nurse key can record Given only for an issued dose. No real dispensing, patient use or
 automated clinical checks. The chart records submission time. Roles are shared training keys
 on one Windows profile. Read access is local and unrestricted.
+
+## Training catalogue
+
+Select a class or search the generic name. Manually choose a product form, whole amount
+(1 to 999), unit and route. BD uses two explicitly chosen EAT times per day for up to
+24 days. No defaults for drug, dose, route or BD times on new named orders.
+This illustrative list is not a validated formulary. No dose, allergy or interaction
+checks. Never use with real patients. Older demo records retain their demo units.

@@ -3,11 +3,11 @@ import {useEffect,useRef,useState} from "react"
 import "./Medication.css"
 type Person={id:string;first_name:string;last_name:string;medical_record_number:string;bed:string|null;version:number;is_active:boolean}
 type Row={patient_id:string;bed:string;movement:number;admission:number;version:number}
-type EventRow={form?:string;issue?:{batch:string;issued:string;pharmacist:string}|null;patient_id:string;id:string;kind:string;bed:string;created:string;author:string;note:string;agent:string|null;quantity:number|null;route:string|null;due:string|null;target:string|null;seq:number}
+type EventRow={form?:string;issue?:{batch:string;issued:string;pharmacist:string}|null;patient_id:string;id:string;kind:string;bed:string;created:string;author:string;note:string;agent:string|null;dose_unit?:string;bd_second?:string;daily_first?:string;quantity:number|null;route:string|null;due:string|null;target:string|null;seq:number}
 type Board={roster:Row[];items:EventRow[];unit:string}
 const stamp=(t:string)=>new Date(t).toLocaleString("en-GB",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"})
 const name=(p:Person)=>p.first_name+" "+p.last_name
-const detail=(e:EventRow)=>e.kind==="order"?e.agent+" · "+(e.form||"Unspecified form")+" · "+e.quantity+" demo units · "+e.route+" · "+stamp(e.due!):e.agent
+const detail=(e:EventRow)=>e.kind==="order"?e.agent+" · "+(e.form||"Unspecified form")+" · "+e.quantity+" "+(e.dose_unit||"demo units")+" · "+e.route+" · "+stamp(e.due!):e.agent
 function Log({items}:{items:EventRow[]}){
   return <div className="nlog">{!items.length?"No medication entries.":items.map(e=>{
     const prev=items.find(t=>t.id===e.target)
@@ -113,7 +113,7 @@ export default function Medication({unit,people,focus,refresh,nurseOnly=false,af
   const patient=focus&&rows.length?person(rows[0]):undefined
   return <div className="med26">
     <h3>{patient?name(patient)+" · "+patient.medical_record_number:"Ward medication tasks"}</h3>
-    <small>Simulation only · Fictional units · EAT · No allergy matching or dose checks. Times shown for status changes are recording times.</small>
+    <small>Simulation only · Training only · EAT · No allergy matching or dose checks. Times shown for status changes are recording times.</small>
     {notice&&<p role="status">{notice}</p>}
     {patient&&<><h4>Reported allergies</h4>{!allergies.length&&<p>None documented · allergy status unknown</p>}
       {allergies.map(a=><article key={a.id}><b>{a.agent}</b> · {a.note} · {a.author}

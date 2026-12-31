@@ -90,7 +90,7 @@ med_log = sa.Table("ward_medication_log", Base.metadata,
       AND kind IN ('order','allergy','retract','given','withheld','refused','missed','cancelled')
       AND ((kind IN ('order','allergy') AND target IS NULL AND coalesce(length(trim(agent)),0)>0)
          OR (kind NOT IN ('order','allergy') AND target IS NOT NULL AND agent IS NULL))
-      AND ((kind='order' AND agent IN ('Demo A','Demo B','Demo C','Demo D') AND quantity IS NOT NULL AND quantity BETWEEN 1 AND 999
+      AND ((kind='order' AND agent IN ('Amoxicillin', 'Ampicillin', 'Azithromycin', 'Cefalexin', 'Ceftriaxone', 'Ciprofloxacin', 'Doxycycline', 'Gentamicin', 'Metronidazole', 'Vancomycin', 'Paracetamol', 'Ibuprofen', 'Diclofenac', 'Fluconazole', 'Nystatin', 'Aciclovir', 'Oseltamivir', 'Amlodipine', 'Enalapril', 'Losartan', 'Metformin', 'Gliclazide', 'Ondansetron', 'Metoclopramide', 'Cetirizine', 'Loratadine', 'Omeprazole', 'Pantoprazole', 'Salbutamol', 'Ipratropium', 'Demo A', 'Demo B', 'Demo C', 'Demo D') AND quantity IS NOT NULL AND quantity BETWEEN 1 AND 999
             AND coalesce(length(trim(route)),0)>0 AND due IS NOT NULL)
          OR (kind<>'order' AND quantity IS NULL AND route IS NULL AND due IS NULL))""",name="ck_demo_medication"),
 )

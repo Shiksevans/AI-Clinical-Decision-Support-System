@@ -186,6 +186,18 @@ def run_wards(engine,data):
         assert plan("reconcile")["events"][0]["detail"]["reviewed"][0]["series"]==sid
         assert any(e["kind"]=="given" for e in client.get("/hospital/emar/history/"+str(b)).json()["items"])
         print("PASS | Simulated role controls, repeats, replacement, hold, resume, renewal, acknowledgement and reconciliation")
+        first=(datetime.now(timezone.utc)+timedelta(days=2)).replace(hour=5,minute=0,second=0,microsecond=0)
+        bd=dict(agent="Ceftriaxone",dose_unit="g",quantity=1,route="IV",form="Injection",count=10,hours=0,
+                duration=120,first=first.isoformat(),bd_second="19:30")
+        plan("prescribe",status=422,**dict(bd,bd_second="07:00"))
+        plan("prescribe",status=422,**dict(bd,count=9))
+        plan("prescribe",status=422,**dict(bd,dose_unit=None))
+        plan("prescribe",status=422,**dict(bd,agent="Unknown"))
+        order=plan("prescribe",**bd)
+        doses=[o for o in client.get("/hospital/pharmacy").json()["orders"] if o["patient_id"]==str(b) and o["agent"]=="Ceftriaxone"]
+        assert len(doses)==10 and all(o["dose_unit"]=="g" and o["quantity"]==1 for o in doses)
+        assert [datetime.fromisoformat(o["due"]) for o in doses]==[first+timedelta(days=i//2,minutes=690*(i%2)) for i in range(10)]
+        print("PASS | Catalogue, unit and BD schedule preservation across five simulation days")
         send(b,"discharge",8,"ED-02",None,201)
         nursing_post(a,2,6,"cancel",target=task)
         assert len(client.get("/hospital/station/ICU").json()["items"])==7

@@ -255,7 +255,7 @@ def med_rows(db,ids):
         after=d.get("after")
         if after:
             for slot in after["slots"]:
-                info.setdefault(slot,dict(form=after.get("form"),duration=after.get("duration"),hours=after.get("hours"),count=after.get("count")))
+                info.setdefault(slot,dict(daily_first=after.get("daily_first"),bd_second=after.get("bd_second"),dose_unit=after.get("dose_unit","demo units"),form=after.get("form"),duration=after.get("duration"),hours=after.get("hours"),count=after.get("count")))
     for row in rows:
         if row["kind"]=="order":
             row.update(info.get(str(row["id"]),{}))
@@ -333,6 +333,9 @@ def actor_for(request,allowed):
     raise HTTPException(403,"Use the training key for the required role")
 
 
+CATALOGUE=('Amoxicillin', 'Ampicillin', 'Azithromycin', 'Cefalexin', 'Ceftriaxone', 'Ciprofloxacin', 'Doxycycline', 'Gentamicin', 'Metronidazole', 'Vancomycin', 'Paracetamol', 'Ibuprofen', 'Diclofenac', 'Fluconazole', 'Nystatin', 'Aciclovir', 'Oseltamivir', 'Amlodipine', 'Enalapril', 'Losartan', 'Metformin', 'Gliclazide', 'Ondansetron', 'Metoclopramide', 'Cetirizine', 'Loratadine', 'Omeprazole', 'Pantoprazole', 'Salbutamol', 'Ipratropium', 'Demo A', 'Demo B', 'Demo C', 'Demo D')
+
+
 class Prescription(BaseModel):
     model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
     action:Literal["prescribe","modify","hold","resume","discontinue","renew","acknowledge","reconcile"]
@@ -343,7 +346,9 @@ class Prescription(BaseModel):
     reason:str
     simulation_only:StrictBool
     series:UUID|None=None
-    agent:Literal["Demo A","Demo B","Demo C","Demo D"]|None=None
+    agent:str|None=None
+    dose_unit:str|None=None
+    bd_second:str|None=None
     quantity:StrictInt|None=None
     route:str|None=None
     first:AwareDatetime|None=None
@@ -404,15 +409,33 @@ def rx_save(payload:Prescription,request:Request,response:Response,key:UUID=Head
     schedule=a in ("prescribe","modify","resume","renew")
     if x.form is not None and (a not in ("prescribe","modify") or not 1<=len(x.form)<=50 or chr(0) in x.form):
         raise HTTPException(422,"Check product form")
-    if x.duration is not None and (not schedule or not x.hours or x.hours<1 or not 1<=x.duration<=34560 or x.count!=(x.duration+x.hours-1)//x.hours):
+    if x.bd_second is not None:
+        import re
+        if not schedule or x.hours!=0 or not x.first or not x.duration or x.duration%24 or not 24<=x.duration<=576 or x.count!=x.duration//12 or not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]",x.bd_second):
+            raise HTTPException(422,"BD requires two daily times and 1 to 24 whole days")
+        first=x.first.astimezone(timezone(timedelta(hours=3)))
+        hour,minute=map(int,x.bd_second.split(":"))
+        delta=hour*60+minute-first.hour*60-first.minute
+        if delta<=0 or first.second or first.microsecond:
+            raise HTTPException(422,"Choose a second time later on the same Nairobi day")
+    if a in ("prescribe","modify"):
+        if x.agent not in CATALOGUE or (x.agent.startswith("Demo ") and x.dose_unit not in (None,"demo units")):
+            raise HTTPException(422,"Choose a listed medicine")
+        if not x.agent.startswith("Demo ") and (x.dose_unit not in ("g","mg","micrograms","mL","units") or not x.form or not x.form.strip()):
+            raise HTTPException(422,"Choose the unit and product form")
+        if x.agent=="Ceftriaxone" and (x.route not in ("IV","IM") or x.dose_unit not in ("g","mg") or x.form!="Injection"):
+            raise HTTPException(422,"Choose injection, IV or IM and a mass unit for this simulation")
+    elif x.dose_unit is not None:
+        raise HTTPException(422,"Unexpected dose unit")
+    if not x.bd_second and x.duration is not None and (not schedule or not x.hours or x.hours<1 or not 1<=x.duration<=34560 or x.count!=(x.duration+x.hours-1)//x.hours):
         raise HTTPException(422,"Duration and interval do not match dose count")
     if schedule:
-        if not x.first or not x.count or not 1<=x.count<=48 or x.hours is None or not 0<=x.hours<=720 or (x.count>1 and not x.hours):
+        if not x.first or not x.count or not 1<=x.count<=48 or x.hours is None or not 0<=x.hours<=720 or (x.count>1 and not x.hours and not x.bd_second):
             raise HTTPException(422,"Choose 1–48 slots and a whole-hour interval for repeated entries")
     elif any(v is not None for v in (x.first,x.count,x.hours)):raise HTTPException(422,"Unexpected schedule")
     if a in ("prescribe","modify"):
         if not x.agent or not x.quantity or not 1<=x.quantity<=999 or not x.route or len(x.route)>50 or chr(0) in x.route:
-            raise HTTPException(422,"Check fictional medication, route and units")
+            raise HTTPException(422,"Check medication, route and units")
     elif any(v is not None for v in (x.agent,x.quantity,x.route)):raise HTTPException(422,"Unexpected order fields")
     pid=x.patient_id
     data=x.model_dump(mode="json")
@@ -458,10 +481,14 @@ def rx_save(payload:Prescription,request:Request,response:Response,key:UUID=Head
                         raise HTTPException(422,"Renewal must start after the last slot")
                     slots=list(old["slots"]) if a=="renew" else []
                     for i in range(x.count):
-                        slots.append(log("order",agent=new["agent"],quantity=new["quantity"],route=new["route"],due=start+timedelta(hours=i*x.hours)))
+                        slots.append(log("order",agent=new["agent"],quantity=new["quantity"],route=new["route"],due=start+(timedelta(days=i//2,minutes=delta*(i%2)) if x.bd_second else timedelta(hours=i*x.hours))))
                     new.update(form=x.form or (old or {}).get("form"),duration=x.duration,first=start.isoformat(),count=x.count,hours=x.hours,slots=slots)
                 if not schedule:
                     new.update(form=old.get("form"),duration=old.get("duration"))
+                new["dose_unit"]=(x.dose_unit or "demo units") if a in ("prescribe","modify") else old.get("dose_unit","demo units")
+                new["bd_second"]=x.bd_second if schedule else old.get("bd_second")
+                new["category"]=next(k for k,v in {'Antibiotics': ['Amoxicillin', 'Ampicillin', 'Azithromycin', 'Cefalexin', 'Ceftriaxone', 'Ciprofloxacin', 'Doxycycline', 'Gentamicin', 'Metronidazole', 'Vancomycin'], 'Analgesics': ['Paracetamol', 'Ibuprofen', 'Diclofenac'], 'Antifungals': ['Fluconazole', 'Nystatin'], 'Antivirals': ['Aciclovir', 'Oseltamivir'], 'Antihypertensives': ['Amlodipine', 'Enalapril', 'Losartan'], 'Antidiabetics': ['Metformin', 'Gliclazide'], 'Antiemetics': ['Ondansetron', 'Metoclopramide'], 'Antihistamines': ['Cetirizine', 'Loratadine'], 'Gastrointestinal': ['Omeprazole', 'Pantoprazole'], 'Bronchodilators': ['Salbutamol', 'Ipratropium'], 'Training placeholders': ['Demo A', 'Demo B', 'Demo C', 'Demo D']}.items() if new["agent"] in v)
+                new["daily_first"]=x.first.astimezone(timezone(timedelta(hours=3))).strftime("%H:%M") if schedule else old.get("daily_first")
                 new["state"]={"hold":"held","discontinue":"stopped"}.get(a,"active")
                 detail.update(series=str(x.series or new["slots"][0]),after=new)
             db.execute(rx_events.insert().values(id=key,patient_id=pid,movement=mv,seq=x.revision+1,action=a,
