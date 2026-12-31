@@ -38,7 +38,24 @@ def run_wards(engine,data):
         assert len(set(x["unit"] for x in board["beds"]))==15
         assert {x["id"]:x["bed"] for x in board["people"] if x["bed"]}=={str(a):"ICU-01"}
         assert [r["action"] for r in client.get("/hospital/movements/"+str(a)).json()["items"]]==["transfer","admit"]
-    for table in ("ward_occupancy","ward_movements"):
+        def state(bed,version,value,status):
+            r=client.post("/hospital/beds/"+bed,json=dict(version=version,state=value,recorder="Test",reason="Test hold",simulation_only=True))
+            assert r.status_code==status,(r.status_code,r.text)
+        state("ICU-01",0,"maintenance",409)
+        state("ED-01",0,"cleaning",201)
+        state("ED-01",0,"available",409)
+        send(b,"admit",2,None,"ED-01",409)
+        state("ED-01",1,"maintenance",201)
+        send(a,"transfer",2,"ICU-01","ED-01",409)
+        state("ED-01",2,"reserved",201)
+        send(b,"admit",2,None,"ED-01",409)
+        latest=client.get("/hospital/wards").json()
+        assert next(x for x in latest["beds"] if x["code"]=="ED-01")["state"]=="reserved"
+        state("ED-01",3,"available",201)
+        send(b,"admit",2,None,"ED-01",201)
+        send(b,"discharge",3,"ED-01",None,201)
+        print("PASS | Occupied bed protection, stale status, blocked admissions, release and reuse")
+    for table in ("ward_occupancy","ward_movements","ward_bed_events"):
         try:
             with engine.begin() as c:c.exec_driver_sql("DELETE FROM "+table)
         except sa.exc.IntegrityError as e:assert e.orig.sqlstate=="23514"

@@ -33,3 +33,26 @@
 .ward23 [role=alert]{color:#f58a72}
 @media(max-width:950px){.wsummary{grid-template-columns:repeat(3,1fr)}.wpatient{grid-template-columns:1fr 1fr}.wbuttons{grid-column:1/-1}}
 @media(max-width:600px){.wsummary{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.wsummary>div{padding:10px}.wpatient,.wedit fieldset{grid-template-columns:minmax(0,1fr)}.wpatient .wbuttons button{padding:7px;font-size:13px}}
+.map24{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));gap:10px;margin:14px 0}
+.map24>[data-state]{--tone:#32c897;border:1px solid var(--wb);border-left:4px solid var(--tone);border-radius:12px;text-align:left;padding:13px;color:inherit;display:grid;gap:7px;align-content:start;background:color-mix(in srgb,var(--tone) 9%,transparent);font:inherit;min-width:0}
+.map24>[data-state=occupied]{--tone:#489ef9}
+.map24>[data-state=maintenance]{--tone:#fc6464}
+.map24>[data-state=cleaning]{--tone:#f3a329}
+.map24>[data-state=reserved]{--tone:#b78bf5}
+.map24>button,.map24>div>button{cursor:pointer}
+.map24>div>button{text-align:left;background:transparent;color:inherit;border:0;padding:4px 0;white-space:normal;overflow-wrap:anywhere}
+.map24>div>.profile-link{color:var(--wa);font-weight:700}
+.map24>button:hover{border-color:var(--tone)}
+.map24 b{text-transform:capitalize}
+.compare24{margin:16px 0;padding:14px;border:1px solid var(--wb);border-radius:12px}
+.compare24 summary{cursor:pointer;font-weight:650}
+.compare24 button{display:grid;grid-template-columns:1fr 1fr 52px;align-items:center;gap:8px;width:100%;background:transparent;border:0;color:inherit;cursor:pointer;text-align:left;font:inherit;padding:10px 0}
+.compare24 progress{width:100%;accent-color:var(--wa)}
+.hand24{display:none}
+@media print{
+body.print24:has(.hand24) *:not(:has(.hand24),.hand24,.hand24 *){display:none!important}
+body.print24:has(.hand24),body.print24 :has(.hand24),body.print24 .hand24{display:block!important;position:static!important;width:auto!important;max-width:none!important;height:auto!important;overflow:visible!important;background:white!important;color:black!important;margin:0!important;padding:0!important}
+.hand24>div{break-inside:avoid;border-top:1px solid #777;padding:10px 0}
+.hand24 *{color:black!important;font-size:11pt}
+.hand24 h1{font-size:18pt}
+}

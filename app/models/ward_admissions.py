@@ -28,3 +28,14 @@ occupancy = sa.Table("ward_occupancy", Base.metadata,
     sa.Column("admitted_at",sa.DateTime(timezone=True),nullable=False),
     sa.Column("moved_at",sa.DateTime(timezone=True),nullable=False),
 )
+
+bed_events = sa.Table("ward_bed_events", Base.metadata,
+    sa.Column("code",sa.String(16),sa.ForeignKey("ward_beds.code"),primary_key=True),
+    sa.Column("seq",sa.Integer,primary_key=True),
+    sa.Column("state",sa.String(16),nullable=False),
+    sa.Column("recorder",sa.String(120),nullable=False),
+    sa.Column("reason",sa.String(500),nullable=False),
+    sa.Column("changed",sa.DateTime(timezone=True),nullable=False,server_default=sa.func.now()),
+    sa.Column("simulation_only",sa.Boolean,nullable=False),
+    sa.CheckConstraint("simulation_only AND seq>0 AND state IN ('available','cleaning','maintenance','reserved') AND length(trim(reason))>0 AND length(trim(recorder))>0",name="ck_bed_event"),
+)

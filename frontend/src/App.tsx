@@ -473,7 +473,9 @@ export default function App() {
   const count = data
     ? sum(Object.values(data.summary.alerts.open_by_severity))
     : null;
+  const [registeredMRN,setRegisteredMRN]=useState("");
   function go(i: number) {
+    setRegisteredMRN("");
     setTab(i);
     setMobile(false);
     if (i !== 3) setQuery("");
@@ -649,7 +651,7 @@ export default function App() {
             </section>
           )}
           {tab === 0 && <button className="wshortcut" onClick={()=>go(5)}><WardIcon size={18}/> Wards &amp; Units →</button>}
-          {(tab===5||tab===6)&&<Wards key={tab} admissions={tab===6} refresh={refresh}/>}
+          {(tab===5||tab===6)&&<Wards registered={registeredMRN} key={tab+registeredMRN} admissions={tab===6} refresh={refresh}/>}
           {tab === 3 && (
             <Directory
               reload={() => setRefresh((n) => n + 1)}
@@ -717,8 +719,8 @@ export default function App() {
             <RegisterPatient
               close={() => setRegister(false)}
               registered={(mrn) => {
-                go(3);
-                setQuery(mrn);
+                go(6);
+                setRegisteredMRN(mrn);
                 setRefresh((n) => n + 1);
               }}
             />
