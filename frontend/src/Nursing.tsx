@@ -1,3 +1,4 @@
+import Medication,{MedHistory} from "./Medication"
 import {useEffect,useState,useRef} from "react"
 import PatientProfile from "./PatientProfile"
 import "./Nursing.css"
@@ -36,7 +37,7 @@ export function NursingHistory({id}:{id:string}){
     }).catch(()=>{if(!ac.signal.aborted)fail(true)})
     return ()=>ac.abort()
   },[id])
-  return <div className="nlog"><h3>Nursing history · all admissions</h3>{failed?"History unavailable":!rows?"Loading…":rows.length?rows.map(e=><EventLine key={e.id} e={e} items={rows}/>):"No nursing entries yet."}</div>
+  return <><MedHistory id={id}/><div className="nlog"><h3>Nursing history · all admissions</h3>{failed?"History unavailable":!rows?"Loading…":rows.length?rows.map(e=><EventLine key={e.id} e={e} items={rows}/>):"No nursing entries yet."}</div></>
 }
 function Editor({row,p,shift,day,kind,target,close,saved}:{row:Row;p:Person;shift:string;day:string;kind:string;target?:Entry;close:()=>void;saved:()=>void}){
   const [busy,set]=useState(false)
@@ -79,6 +80,7 @@ function Editor({row,p,shift,day,kind,target,close,saved}:{row:Row;p:Person;shif
   </div>
 }
 export default function Nursing({unit,people,refresh,reload}:{unit:string;people:Person[];refresh:number;reload:()=>void}){
+  const [meds,openMeds]=useState(false)
   const [board,set]=useState<Board>()
   const [error,fail]=useState("")
   const [period,periodSet]=useState(initial)
@@ -130,6 +132,8 @@ export default function Nursing({unit,people,refresh,reload}:{unit:string;people
       {!roster.length&&<p>No patients admitted to this ward.</p>}
       {active&&chosen&&<><PatientProfile id={active.id} name={who(active)} reload={reload}/><small>{active.medical_record_number} · {active.bed}</small>
         <div className="wbuttons">{["assign","note","task","observation","sbar"].map(k=><button key={k} disabled={!day||!active.is_active} onClick={()=>edit({row:chosen,p:active,kind:k})}>{labels[k]}</button>)}</div></>}
+      <div className="wbuttons"><button className="wa" aria-expanded={meds} onClick={()=>openMeds(!meds)}>{meds?"Hide medication chart":"Medication chart"}</button></div>
+      {meds&&<Medication key={unit+focus} unit={unit} people={people} focus={focus} refresh={refresh}/>}
       <h3>{active?who(active):"Ward"} · Tasks and observations</h3>
       <div className="wbuttons">{states.map(s=><button key={s} aria-pressed={filter===s} onClick={()=>show(s)}>{s} ({tasks.filter(e=>s==="All"||status(e)===s).length})</button>)}</div>
       <small>Completion records a task update only. Enter measurement values in the patient chart.</small>

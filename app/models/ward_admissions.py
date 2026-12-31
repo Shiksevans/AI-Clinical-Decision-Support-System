@@ -68,3 +68,29 @@ nursing = sa.Table("ward_nursing", Base.metadata,
           AND coalesce(length(trim(recommendation)),0)>0) OR
           (kind<>'sbar' AND background IS NULL AND assessment IS NULL AND recommendation IS NULL))""",name="ck_nursing_event"),
 )
+
+med_log = sa.Table("ward_medication_log", Base.metadata,
+    sa.Column("id",sa.Uuid,primary_key=True),
+    sa.Column("patient_id",sa.Uuid,nullable=False),
+    sa.Column("movement",sa.Integer,nullable=False),
+    sa.Column("seq",sa.Integer,nullable=False),
+    sa.Column("kind",sa.String(15),nullable=False),
+    sa.Column("agent",sa.String(80)),
+    sa.Column("quantity",sa.Integer),
+    sa.Column("route",sa.String(50)),
+    sa.Column("due",sa.DateTime(timezone=True)),
+    sa.Column("target",sa.Uuid,sa.ForeignKey("ward_medication_log.id"),unique=True),
+    sa.Column("author",sa.String(100),nullable=False),
+    sa.Column("note",sa.String(1000),nullable=False),
+    sa.Column("created",sa.DateTime(timezone=True),nullable=False,server_default=sa.func.now()),
+    sa.Column("simulation_only",sa.Boolean,nullable=False),
+    sa.ForeignKeyConstraint(["patient_id","movement"],["ward_movements.patient_id","ward_movements.seq"]),
+    sa.UniqueConstraint("patient_id","seq",name="uq_med_seq"),
+    sa.CheckConstraint("""simulation_only AND seq>0 AND length(trim(author))>0 AND length(trim(note))>0
+      AND kind IN ('order','allergy','retract','given','withheld','refused','missed','cancelled')
+      AND ((kind IN ('order','allergy') AND target IS NULL AND coalesce(length(trim(agent)),0)>0)
+         OR (kind NOT IN ('order','allergy') AND target IS NOT NULL AND agent IS NULL))
+      AND ((kind='order' AND agent IN ('Demo A','Demo B','Demo C','Demo D') AND quantity IS NOT NULL AND quantity BETWEEN 1 AND 999
+            AND coalesce(length(trim(route)),0)>0 AND due IS NOT NULL)
+         OR (kind<>'order' AND quantity IS NULL AND route IS NULL AND due IS NULL))""",name="ck_demo_medication"),
+)

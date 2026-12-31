@@ -80,12 +80,49 @@ def run_wards(engine,data):
         nursing_post(b,4,0,"note",409)
         send(b,"admit",4,None,"ED-02",201)
         nursing_post(b,5,0,"complete",409,target=task)
+        from datetime import datetime,timedelta,timezone
+        def med(patient,movement,version,kind,status=201,key=None,**fields):
+            body=dict(patient_id=str(patient),movement=movement,version=version,kind=kind,
+                      author="Demo",note="Synthetic example",simulation_only=True)
+            body.update(fields)
+            result=client.post("/hospital/emar",headers={"Idempotency-Key":str(key or uuid4())},json=body)
+            assert result.status_code==status,(result.status_code,result.text)
+            if status<300:return result.json()["id"]
+        slot=dict(agent="Demo A",quantity=2,route="Simulated",due=(datetime.now(timezone.utc)+timedelta(days=2)).isoformat())
+        k=uuid4()
+        med(a,2,0,"order",422,**dict(slot,quantity=0))
+        med(a,2,0,"order",422,**dict(slot,agent="Unsupported"))
+        med(a,2,0,"order",422,**dict(slot,due="2030-01-01T10:00:00"))
+        med(a,2,0,"order",422,**slot,simulation_only=False)
+        med(a,2,0,"order",409,**dict(slot,due="2001-01-01T10:00:00Z"))
+        job=med(a,2,0,"order",key=k,**slot)
+        assert job==med(a,2,0,"order",200,key=k,**slot)
+        med(a,2,0,"order",409,key=k,**dict(slot,quantity=3))
+        med(a,2,1,"missed",409,target=job)
+        med(b,5,0,"given",409,target=job)
+        med(a,2,1,"retract",409,target=job)
+        given=med(a,2,1,"given",target=job)
+        med(a,2,2,"withheld",409,target=job)
+        corrected=med(a,2,2,"withheld",target=given)
+        med(a,2,3,"refused",target=corrected)
+        allergy=med(a,2,4,"allergy",agent="Fictional allergen")
+        med(a,2,5,"retract",target=allergy)
+        med(a,2,6,"order",**slot)
+        old_slot=med(b,5,0,"order",**slot)
+        carried=med(b,5,1,"allergy",agent="Synthetic agent")
         old=nursing_post(b,5,0,"task",due=due)
         send(b,"transfer",5,"ED-02","ED-03",201)
+        assert len(client.get("/hospital/emar/ward/ED").json()["items"])==2
+        med(b,5,2,"given",409,target=old_slot)
         nursing_post(b,5,1,"note",409)
         assert client.get("/hospital/station/ED").json()["items"][0]["id"]==old
         send(b,"discharge",6,"ED-03",None,201)
         send(b,"admit",7,None,"ED-02",201)
+        assert [e["id"] for e in client.get("/hospital/emar/ward/ED").json()["items"]]==[carried]
+        med(b,8,2,"given",409,target=old_slot)
+        med(b,8,2,"retract",target=carried)
+        assert len(client.get("/hospital/emar/history/"+str(b)).json()["items"])==3
+        print("PASS | Medication orders, retries, ownership, corrections, allergy continuity and admission boundaries")
         nursing_post(b,8,1,"complete",409,target=old)
         assert not client.get("/hospital/station/ED").json()["items"]
         assert len(client.get("/hospital/nursing/"+str(b)).json()["items"])==1
@@ -93,7 +130,7 @@ def run_wards(engine,data):
         nursing_post(a,2,6,"cancel",target=task)
         assert len(client.get("/hospital/station/ICU").json()["items"])==7
         print("PASS | Nursing history, shifts, SBAR, retries, transfer, task ownership and readmission")
-    for table in ("ward_nursing","ward_occupancy","ward_movements","ward_bed_events"):
+    for table in ("ward_medication_log","ward_nursing","ward_occupancy","ward_movements","ward_bed_events"):
         try:
             with engine.begin() as c:c.exec_driver_sql("DELETE FROM "+table)
         except sa.exc.IntegrityError as e:assert e.orig.sqlstate=="23514"

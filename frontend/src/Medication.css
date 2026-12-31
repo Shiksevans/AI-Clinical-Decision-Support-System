@@ -1,0 +1,11 @@
+.med26{border:1px solid var(--wb);border-radius:12px;padding:14px;margin:14px 0;overflow-wrap:anywhere;min-width:0}
+.med26 article{display:block;background:var(--wc);padding:12px;margin:10px 0;border-left:3px solid var(--wa)}
+.med26 article button{display:block;cursor:pointer;background:transparent;color:var(--wa);border:1px solid var(--wb);border-radius:7px;padding:9px;margin-top:9px}
+.med26 strong{text-transform:capitalize}
+.medhistory{grid-column:1/-1;min-width:0}
+@media print{
+body.print26 *:not(:has(.med26),.med26,.med26 *),body.print26 .med26 button,body.print26 .med26 [role=status]{display:none!important}
+body.print26,body.print26 :has(.med26),body.print26 .med26,body.print26 .med26 .nlog{display:block!important;height:auto!important;max-height:none!important;overflow:visible!important;position:static!important;width:auto!important;padding:0!important;margin:0!important}
+body.print26,body.print26 *{background:white!important;color:black!important}
+body.print26 article{break-inside:avoid}
+}

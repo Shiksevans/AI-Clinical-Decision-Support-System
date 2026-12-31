@@ -215,3 +215,81 @@ def record_nursing(payload:NursingEntry,response:Response,key:UUID=Header(alias=
     except sa.exc.IntegrityError as e:
         raise HTTPException(409,"Admission, task or record changed. Refresh the nursing station.") from e
     return dict(id=key,simulation_only=True)
+
+
+from app.models.ward_admissions import med_log
+
+
+class MedEvent(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    patient_id:UUID
+    movement:StrictInt
+    version:StrictInt
+    simulation_only:StrictBool
+    kind:Literal["order","allergy","retract","given","withheld","refused","missed","cancelled"]
+    author:str
+    note:str
+    agent:str|None=None
+    route:str|None=None
+    quantity:StrictInt|None=None
+    target:UUID|None=None
+    due:AwareDatetime|None=None
+
+    @field_validator("author","note","agent","route")
+    @classmethod
+    def text(cls,v,info):
+        if v is not None and (not v or chr(0) in v or len(v)>{"agent":80,"author":100,"route":50,"note":1000}[info.field_name]):
+            raise ValueError("Check text")
+        return v
+
+
+def med_rows(db,ids):
+    query=sa.select(med_log,moves.c.destination.label("bed")).select_from(med_log.join(moves,
+        sa.and_(moves.c.patient_id==med_log.c.patient_id,moves.c.seq==med_log.c.movement))).where(
+        med_log.c.patient_id.in_(ids)).order_by(med_log.c.created.desc(),med_log.c.seq.desc())
+    return [dict(row) for row in db.execute(query).mappings()]
+
+
+@router.get("/emar/history/{patient_id}")
+def med_history(patient_id:UUID,response:Response,db:Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    return dict(simulation_only=True,items=med_rows(db,[patient_id]))
+
+
+@router.get("/emar/ward/{unit}")
+def med_ward(unit:str,response:Response,db:Session=Depends(get_db)):
+    if not unit.isascii() or not unit.isalnum() or len(unit)>16:raise HTTPException(422,"Check ward")
+    response.headers["Cache-Control"]="no-store"
+    db.execute(sa.text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+    roster=[dict(r) for r in db.execute(sa.text("""
+      SELECT o.patient_id,o.bed,max(m.seq) AS movement,max(m.seq) FILTER(WHERE action='admit') AS admission,
+        (SELECT coalesce(max(seq),0) FROM ward_medication_log l WHERE l.patient_id=o.patient_id) AS version
+      FROM ward_occupancy o JOIN ward_beds b ON b.code=o.bed JOIN ward_movements m ON m.patient_id=o.patient_id
+      WHERE b.unit=:unit GROUP BY o.patient_id,o.bed ORDER BY o.bed"""),dict(unit=unit)).mappings()]
+    start={p["patient_id"]:p["admission"] for p in roster}
+    items=[r for r in med_rows(db,list(start)) if r["movement"]>=start[r["patient_id"]] or r["kind"] in ("allergy","retract")]
+    return dict(unit=unit,roster=roster,items=items,simulation_only=True)
+
+
+@router.post("/emar",status_code=201)
+def med_save(payload:MedEvent,response:Response,key:UUID=Header(alias="Idempotency-Key"),db:Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    root=payload.kind in ("order","allergy")
+    if (not payload.simulation_only or not key.int or not 0<=payload.version<2147483647 or not 0<payload.movement<2147483648
+        or root!=(payload.target is None) or root!=(payload.agent is not None)
+        or (payload.kind=="order" and (payload.agent not in ("Demo A","Demo B","Demo C","Demo D")
+            or not payload.route or not payload.due or not 1<=(payload.quantity or 0)<=999))
+        or (payload.kind!="order" and any(v is not None for v in (payload.quantity,payload.route,payload.due)))):
+        raise HTTPException(422,"Check simulation fields")
+    data=dict(payload.model_dump(exclude={"version"}),id=key,seq=payload.version+1)
+    try:
+        with db.begin():
+            db.execute(sa.select(patients.c.id).where(patients.c.id==payload.patient_id).with_for_update())
+            old=db.execute(sa.select(med_log).where(med_log.c.id==key)).mappings().one_or_none()
+            if old:
+                if any(old[k]!=v for k,v in data.items()):raise HTTPException(409,"Conflicting retry")
+                response.status_code=200
+            else:db.execute(med_log.insert().values(**data))
+    except sa.exc.IntegrityError as e:
+        raise HTTPException(409,"Check the time, admission and latest entry before retrying.") from e
+    return dict(id=key,simulation_only=True)
