@@ -94,3 +94,21 @@ med_log = sa.Table("ward_medication_log", Base.metadata,
             AND coalesce(length(trim(route)),0)>0 AND due IS NOT NULL)
          OR (kind<>'order' AND quantity IS NULL AND route IS NULL AND due IS NULL))""",name="ck_demo_medication"),
 )
+
+rx_events = sa.Table("ward_rx_events", Base.metadata,
+    sa.Column("id",sa.Uuid,primary_key=True),
+    sa.Column("patient_id",sa.Uuid,nullable=False),
+    sa.Column("movement",sa.Integer,nullable=False),
+    sa.Column("seq",sa.Integer,nullable=False),
+    sa.Column("action",sa.String(20),nullable=False),
+    sa.Column("actor",sa.String(100),nullable=False),
+    sa.Column("reason",sa.String(1000),nullable=False),
+    sa.Column("created",sa.DateTime(timezone=True),nullable=False,server_default=sa.func.now()),
+    sa.Column("request",sa.JSON,nullable=False),
+    sa.Column("detail",sa.JSON,nullable=False),
+    sa.Column("simulation_only",sa.Boolean,nullable=False),
+    sa.ForeignKeyConstraint(["patient_id","movement"],["ward_movements.patient_id","ward_movements.seq"]),
+    sa.UniqueConstraint("patient_id","seq",name="uq_rx_version"),
+    sa.CheckConstraint("""simulation_only AND seq>0 AND length(trim(actor))>0 AND length(trim(reason))>0
+      AND action IN ('prescribe','modify','hold','resume','discontinue','renew','acknowledge','reconcile')""",name="ck_rx_event"),
+)

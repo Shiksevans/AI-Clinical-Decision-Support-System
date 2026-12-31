@@ -1,3 +1,4 @@
+import Prescriptions from "./Prescriptions"
 import {useEffect,useRef,useState} from "react"
 import "./Medication.css"
 type Person={id:string;first_name:string;last_name:string;medical_record_number:string;bed:string|null;version:number;is_active:boolean}
@@ -33,12 +34,14 @@ function Editor({edit,close,done}:{edit:Edit;close:()=>void;done:()=>void}){
   const [pending,review]=useState<{body:string;key:string;summary:string}>()
   const [error,fail]=useState("")
   const [busy,set]=useState(false)
+  const token=useRef<HTMLInputElement>(null)
   const sending=useRef(false)
   async function save(){
     if(!pending||sending.current)return
     sending.current=true;set(true)
     try{
-      const r=await fetch("/api/hospital/emar",{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":pending.key},body:pending.body})
+      const r=await fetch("/api/hospital/emar",{method:"POST",headers:{"Content-Type":"application/json","X-Ward-Key":token.current?.value.trim()||"","Idempotency-Key":pending.key},body:pending.body})
+      if(r.status===403){fail("Check the required training key.");return}
       if(r.status===409||r.status===422){fail("Check the scheduled time and latest chart. Close and refresh before retrying.");return}
       const receipt=await r.json()
       if(!r.ok||receipt.id!==pending.key||!receipt.simulation_only)throw Error()
@@ -55,10 +58,10 @@ function Editor({edit,close,done}:{edit:Edit;close:()=>void;done:()=>void}){
       const fd=new FormData(e.currentTarget)
       const read=(k:string)=>String(fd.get(k)||"").trim()
       const action=read("result")||kind
-      const data={patient_id:p.id,movement:row.movement,version:row.version,simulation_only:true,kind:action,author:read("author"),note:read("note"),
+      const data={patient_id:p.id,movement:row.movement,version:row.version,simulation_only:true,kind:action,author:"Training",note:read("note"),
         target:target?.id,agent:read("agent")||undefined,...(kind==="order"?{due:read("due")+":00+03:00",quantity:Number(read("quantity")),route:read("route")}:{})}
       fail("")
-      review({body:JSON.stringify(data),key:crypto.randomUUID(),summary:[action,data.agent,data.quantity&&data.quantity+" demo units",data.route,data.due&&stamp(data.due)+" EAT",data.note,data.author].filter(Boolean).join(" · ")})
+      review({body:JSON.stringify(data),key:crypto.randomUUID(),summary:[action,data.agent,data.quantity&&data.quantity+" demo units",data.route,data.due&&stamp(data.due)+" EAT",data.note,null].filter(Boolean).join(" · ")})
     }}>
       <fieldset disabled={!!pending||busy}>
         {kind==="order"&&<>
@@ -68,13 +71,13 @@ function Editor({edit,close,done}:{edit:Edit;close:()=>void;done:()=>void}){
           <label>One scheduled time · EAT<input type="datetime-local" name="due" required/></label>
         </>}
         {kind==="allergy"&&<label>Synthetic allergen<input name="agent" required maxLength={80}/></label>}
-        {kind==="result"&&<label>Recorded status<select required defaultValue="" name="result"><option value="">Select status</option>{["given","withheld","refused","missed","cancelled"].map(x=><option key={x}>{x}</option>)}</select></label>}
-        <label>Recorded by<input required name="author" maxLength={100}/></label>
+        {kind==="result"&&<label>Recorded status<select required defaultValue="" name="result"><option value="">Select status</option>{["given","withheld","refused","missed"].map(x=><option key={x}>{x}</option>)}</select></label>}
+
         <label>{kind==="allergy"?"Reported reaction":kind==="order"?"Order note":"Reason or correction note"}<textarea name="note" maxLength={1000} required/></label>
         <button className="wa">Review entry</button>
       </fieldset>
     </form>
-    {pending&&<><p>{pending.summary}</p><button disabled={busy} onClick={()=>review(undefined)}>Edit</button><button className="wa" disabled={busy} onClick={save}>Confirm entry</button></>}
+    {pending&&<><p>{pending.summary}</p><label>{kind==="result"?"Nurse":"Nurse or doctor"} training key<input type="password" autoComplete="off" ref={token}/></label><button disabled={busy} onClick={()=>review(undefined)}>Edit</button><button className="wa" disabled={busy} onClick={save}>Confirm entry</button></>}
     <button disabled={busy} onClick={close}>Close</button>{error&&<p role="alert">{error}</p>}
   </div>
 }
@@ -117,11 +120,12 @@ export default function Medication({unit,people,focus,refresh}:{unit:string;peop
       {!edit&&<button disabled={!patient.is_active} onClick={()=>change({row:rows[0],p:patient,kind:"retract",target:a})}>Retract entry</button>}</article>)}</>}
     {edit?<Editor edit={edit} close={()=>change(undefined)} done={()=>{change(undefined);tell("Saved to simulation history");set(undefined);bump(v=>v+1)}}/>:<>
       <div className="wbuttons">
-        {patient&&<><button disabled={!patient.is_active} onClick={()=>change({row:rows[0],p:patient,kind:"order"})}>New order</button>
+        {patient&&<>
         <button disabled={!patient.is_active} onClick={()=>change({row:rows[0],p:patient,kind:"allergy"})}>Record allergy</button>
         <button onClick={()=>{document.body.classList.add("print26");try{window.print()}finally{document.body.classList.remove("print26")}}}>Print medication chart</button></>}
-        <button onClick={()=>bump(v=>v+1)}>Refresh chart</button>
+        <button onClick={()=>{set(undefined);bump(v=>v+1)}}>Refresh chart</button>
       </div>
+      {patient&&<Prescriptions key={patient.id} label={name(patient)+" · "+patient.medical_record_number+" · "+patient.bed} id={patient.id} enabled={patient.is_active} movement={rows[0].movement} version={rows[0].version} reload={()=>{set(undefined);tell("Prescription record saved");bump(v=>v+1)}}/>}
       <h4>{open.length} outstanding · {open.filter(overdue).length} overdue</h4>
       {!focus&&<p>Select a patient above to record an entry.</p>}
       {(focus?orders:open).map(o=>{

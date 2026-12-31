@@ -9,3 +9,8 @@ body.print26,body.print26 :has(.med26),body.print26 .med26,body.print26 .med26 .
 body.print26,body.print26 *{background:white!important;color:black!important}
 body.print26 article{break-inside:avoid}
 }
+.rx26{margin:12px 0;padding:10px;border:1px solid var(--wb);border-radius:12px;min-width:0}
+.rx26 summary{cursor:pointer;padding:10px 0}
+.rx26 .wedit label,.med26 .wedit label{min-width:0}
+.med26 input[type=password]{width:100%;min-width:0;box-sizing:border-box}
+.rx26 .wbuttons button{margin:2px;white-space:normal}

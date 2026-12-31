@@ -16,7 +16,9 @@ def run_wards(engine,data):
         for p in (a,b):
             c.execute(Patient.__table__.insert().values(id=p,medical_record_number="MRN-"+p.hex[:16].upper(),
                 first_name="Synthetic",last_name="Bedtest",sex="Female",date_of_birth=date(1990,1,1),is_active=True))
-    with TestClient(app) as client:
+    from unittest.mock import patch
+    keys={r:dict(name="Test",key=uuid4().hex) for r in ("Doctor","Nurse")}
+    with patch("app.routers.ward_admissions.role_keys",return_value=keys),TestClient(app) as client:
         def send(p,action,version,origin,dest,status,key=None,sim=True):
             res=client.post("/hospital/movements",headers={"Idempotency-Key":str(key or uuid4())},
               json=dict(patient_id=str(p),action=action,version=version,origin=origin,destination=dest,
@@ -85,7 +87,7 @@ def run_wards(engine,data):
             body=dict(patient_id=str(patient),movement=movement,version=version,kind=kind,
                       author="Demo",note="Synthetic example",simulation_only=True)
             body.update(fields)
-            result=client.post("/hospital/emar",headers={"Idempotency-Key":str(key or uuid4())},json=body)
+            result=client.post("/hospital/emar",headers={"X-Ward-Key":keys["Doctor" if kind=="order" else "Nurse"]["key"],"Idempotency-Key":str(key or uuid4())},json=body)
             assert result.status_code==status,(result.status_code,result.text)
             if status<300:return result.json()["id"]
         slot=dict(agent="Demo A",quantity=2,route="Simulated",due=(datetime.now(timezone.utc)+timedelta(days=2)).isoformat())
@@ -126,11 +128,48 @@ def run_wards(engine,data):
         nursing_post(b,8,1,"complete",409,target=old)
         assert not client.get("/hospital/station/ED").json()["items"]
         assert len(client.get("/hospital/nursing/"+str(b)).json()["items"])==1
+        def plan(action,role="Doctor",status=201,**fields):
+            snap=client.get("/hospital/prescriptions/"+str(b)).json()
+            body=dict(patient_id=str(b),movement=8,version=snap["version"],revision=snap["revision"],reason="Simulation",
+                      simulation_only=True,action=action)
+            body.update(fields)
+            headers={"X-Ward-Key":keys[role]["key"],"Idempotency-Key":str(uuid4())}
+            result=client.post("/hospital/prescriptions",headers=headers,json=body)
+            assert result.status_code==status,(result.status_code,result.text)
+            if status==201:
+                assert client.post("/hospital/prescriptions",headers=headers,json=body).status_code==200
+            return client.get("/hospital/prescriptions/"+str(b)).json()
+        start=datetime.now(timezone.utc)+timedelta(days=1)
+        spec=dict(agent="Demo A",quantity=3,route="Test",first=start.isoformat(),count=3,hours=2)
+        plan("prescribe","Nurse",403,**spec)
+        plan("prescribe",status=422,**dict(spec,hours=0))
+        chart=plan("prescribe",**spec)
+        course=chart["courses"][0]
+        sid=course["series"]
+        assert len(course["pending"])==3
+        med(b,8,chart["version"],"given",target=course["pending"][0])
+        plan("modify",series=sid,status=409,version=chart["version"],**spec)
+        chart=plan("modify",series=sid,**dict(spec,agent="Demo B",quantity=4,route="Changed",hours=4))
+        assert chart["courses"][0]["agent"]=="Demo B"
+        plan("hold",series=sid)
+        plan("hold",series=sid,status=409)
+        plan("acknowledge",series=sid,status=403)
+        plan("acknowledge","Nurse",series=sid)
+        plan("acknowledge","Nurse",409,series=sid)
+        plan("resume",series=sid,first=start.isoformat(),hours=2,count=2)
+        plan("renew",series=sid,first=start.isoformat(),hours=2,count=2,status=422)
+        chart=plan("renew",series=sid,first=(start+timedelta(days=1)).isoformat(),hours=2,count=2)
+        assert len(chart["courses"][0]["pending"])==4
+        chart=plan("discontinue",series=sid)
+        assert chart["courses"][0]["state"]=="stopped" and not chart["courses"][0]["pending"]
+        assert plan("reconcile")["events"][0]["detail"]["reviewed"][0]["series"]==sid
+        assert any(e["kind"]=="given" for e in client.get("/hospital/emar/history/"+str(b)).json()["items"])
+        print("PASS | Simulated role controls, repeats, replacement, hold, resume, renewal, acknowledgement and reconciliation")
         send(b,"discharge",8,"ED-02",None,201)
         nursing_post(a,2,6,"cancel",target=task)
         assert len(client.get("/hospital/station/ICU").json()["items"])==7
         print("PASS | Nursing history, shifts, SBAR, retries, transfer, task ownership and readmission")
-    for table in ("ward_medication_log","ward_nursing","ward_occupancy","ward_movements","ward_bed_events"):
+    for table in ("ward_rx_events","ward_medication_log","ward_nursing","ward_occupancy","ward_movements","ward_bed_events"):
         try:
             with engine.begin() as c:c.exec_driver_sql("DELETE FROM "+table)
         except sa.exc.IntegrityError as e:assert e.orig.sqlstate=="23514"

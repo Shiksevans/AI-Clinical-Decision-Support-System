@@ -1,3 +1,4 @@
+from fastapi import Request
 """Read-only roster and transactional simulation bed movements."""
 from typing import Literal
 from uuid import UUID
@@ -272,8 +273,10 @@ def med_ward(unit:str,response:Response,db:Session=Depends(get_db)):
 
 
 @router.post("/emar",status_code=201)
-def med_save(payload:MedEvent,response:Response,key:UUID=Header(alias="Idempotency-Key"),db:Session=Depends(get_db)):
+def med_save(payload:MedEvent,response:Response,request:Request,key:UUID=Header(alias="Idempotency-Key"),db:Session=Depends(get_db)):
     response.headers["Cache-Control"]="no-store"
+    role=("Doctor",) if payload.kind in ("order","cancelled") else ("Nurse","Doctor") if payload.kind in ("allergy","retract") else ("Nurse",)
+    payload=payload.model_copy(update={"author":actor_for(request,role)})
     root=payload.kind in ("order","allergy")
     if (not payload.simulation_only or not key.int or not 0<=payload.version<2147483647 or not 0<payload.movement<2147483648
         or root!=(payload.target is None) or root!=(payload.agent is not None)
@@ -292,4 +295,157 @@ def med_save(payload:MedEvent,response:Response,key:UUID=Header(alias="Idempoten
             else:db.execute(med_log.insert().values(**data))
     except sa.exc.IntegrityError as e:
         raise HTTPException(409,"Check the time, admission and latest entry before retrying.") from e
+    return dict(id=key,simulation_only=True)
+
+
+import json
+import secrets
+from pathlib import Path
+from datetime import timedelta,timezone
+from uuid import uuid4
+from fastapi import Request
+from app.models.ward_admissions import rx_events
+
+
+def role_keys():
+    return json.loads((Path.home()/"WardLight_Training"/"medication-roles.json").read_text(encoding="utf8"))
+
+
+def actor_for(request,allowed):
+    token=request.headers.get("X-Ward-Key","")
+    if token and token.isascii():
+        for role,entry in role_keys().items():
+            if role in allowed and secrets.compare_digest(token,entry["key"]):
+                return role+" / "+entry["name"]
+    raise HTTPException(403,"Use the training key for the required role")
+
+
+class Prescription(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    action:Literal["prescribe","modify","hold","resume","discontinue","renew","acknowledge","reconcile"]
+    patient_id:UUID
+    movement:StrictInt
+    version:StrictInt
+    revision:StrictInt
+    reason:str
+    simulation_only:StrictBool
+    series:UUID|None=None
+    agent:Literal["Demo A","Demo B","Demo C","Demo D"]|None=None
+    quantity:StrictInt|None=None
+    route:str|None=None
+    first:AwareDatetime|None=None
+    hours:StrictInt|None=None
+    count:StrictInt|None=None
+
+
+def rx_data(db,pid):
+    events=[dict(e) for e in db.execute(sa.select(rx_events).where(rx_events.c.patient_id==pid).order_by(rx_events.c.seq)).mappings()]
+    stay=db.scalar(sa.select(sa.func.max(moves.c.seq)).where(moves.c.patient_id==pid,moves.c.action=="admit"))
+    log=med_rows(db,[pid])
+    version=max((x["seq"] for x in log),default=0)
+    revision=len(events)
+    if not stay or not db.scalar(sa.select(occupancy.c.bed).where(occupancy.c.patient_id==pid)):
+        return dict(events=events[::-1],courses=[],revision=revision,version=version)
+    taken={str(x["target"]) for x in log if x["target"]}
+    orders={str(x["id"]):x for x in log if x["movement"]>=stay and x["kind"]=="order"}
+    courses={}
+    grouped=set()
+    for e in events:
+        if e["movement"]<stay:continue
+        d=e["detail"]
+        if e["action"]=="reconcile":continue
+        sid=d["series"]
+        if e["action"]=="acknowledge":
+            courses[sid]["ack"]=e["actor"]
+        else:
+            courses[sid]=dict(d["after"],series=sid,ack=None,change=e["action"],actor=e["actor"])
+            grouped.update(d["after"]["slots"])
+    for sid,x in orders.items():
+        if sid not in grouped and sid not in taken:
+            courses[sid]=dict(series=sid,agent=x["agent"],quantity=x["quantity"],route=x["route"],
+                first=x["due"].isoformat(),hours=0,count=1,slots=[sid],state="active",ack=None,
+                change="single order",actor=x["author"])
+    for course in courses.values():
+        course["pending"]=[k for k in course["slots"] if k in orders and k not in taken]
+        if course["state"]=="active" and not course["pending"]:course["state"]="finished"
+    return dict(events=events[::-1],courses=list(courses.values()),revision=revision,version=version)
+
+
+@router.get("/prescriptions/{pid}")
+def prescriptions(pid:UUID,response:Response,db:Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    db.execute(sa.text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"))
+    return dict(rx_data(db,pid),patient_id=pid,simulation_only=True)
+
+
+@router.post("/prescriptions",status_code=201)
+def rx_save(payload:Prescription,request:Request,response:Response,key:UUID=Header(alias="Idempotency-Key"),db:Session=Depends(get_db)):
+    response.headers["Cache-Control"]="no-store"
+    x=payload
+    a=x.action
+    actor=actor_for(request,("Nurse",) if a=="acknowledge" else ("Doctor",))
+    if not x.simulation_only or not key.int or not 0<len(x.reason)<=1000 or chr(0) in x.reason or (x.series is None)!=(a in ("prescribe","reconcile")):
+        raise HTTPException(422,"Check action, simulation, target and reason")
+    schedule=a in ("prescribe","modify","resume","renew")
+    if schedule:
+        if not x.first or not x.count or not 1<=x.count<=48 or x.hours is None or not 0<=x.hours<=720 or (x.count>1 and not x.hours):
+            raise HTTPException(422,"Choose 1–48 slots and a whole-hour interval for repeated entries")
+    elif any(v is not None for v in (x.first,x.count,x.hours)):raise HTTPException(422,"Unexpected schedule")
+    if a in ("prescribe","modify"):
+        if not x.agent or not x.quantity or not 1<=x.quantity<=999 or not x.route or len(x.route)>50 or chr(0) in x.route:
+            raise HTTPException(422,"Check fictional medication, route and units")
+    elif any(v is not None for v in (x.agent,x.quantity,x.route)):raise HTTPException(422,"Unexpected order fields")
+    pid=x.patient_id
+    data=x.model_dump(mode="json")
+    try:
+        with db.begin():
+            db.execute(sa.select(patients.c.id).where(patients.c.id==pid).with_for_update())
+            prior=db.execute(sa.select(rx_events).where(rx_events.c.id==key)).mappings().one_or_none()
+            if prior:
+                if prior["request"]!=data or prior["actor"]!=actor:raise HTTPException(409,"Conflicting retry")
+                response.status_code=200
+                return dict(id=key,simulation_only=True)
+            mv=db.scalar(sa.select(sa.func.max(moves.c.seq)).where(moves.c.patient_id==pid))
+            snapshot=rx_data(db,pid)
+            if mv!=x.movement or x.version!=snapshot["version"] or x.revision!=snapshot["revision"]:
+                raise HTTPException(409,"Chart changed. Refresh and review.")
+            courses=snapshot["courses"]
+            old=next((r for r in courses if r["series"]==str(x.series)),None)
+            if x.series and (not old or old["state"] not in {
+                "modify":["active"],"hold":["active"],"discontinue":["active","held"],
+                "resume":["held"],"renew":["active","finished"],"acknowledge":["active","held","finished","stopped"]
+            }[a]):raise HTTPException(409,"Action unavailable")
+            if a=="acknowledge" and (old["ack"] or old["change"]=="single order"):raise HTTPException(409,"No pending change")
+            detail=dict(series=str(x.series),before=old)
+            if a=="reconcile":
+                detail=dict(reviewed=courses,medication_version=x.version)
+            elif a!="acknowledge":
+                seq=x.version
+                def log(kind,**kw):
+                    nonlocal seq
+                    seq+=1
+                    ident=uuid4()
+                    db.execute(med_log.insert().values(id=ident,patient_id=pid,seq=seq,movement=mv,author=actor,
+                        kind=kind,note=x.reason,simulation_only=True,**kw))
+                    return str(ident)
+                if a in ("hold","discontinue","modify"):
+                    for slot in old["pending"]:log("cancelled",target=UUID(slot))
+                new={k:old[k] for k in ("agent","quantity","route","first","count","hours","slots")} if old else {}
+                if schedule:
+                    if a in ("prescribe","modify"):new.update(agent=x.agent,quantity=x.quantity,route=x.route)
+                    start=x.first.astimezone(timezone.utc)
+                    if start<=db.scalar(sa.select(sa.func.clock_timestamp())):raise HTTPException(422,"Choose a future first slot")
+                    if a=="renew" and start<=max(e["due"] for e in med_rows(db,[pid]) if str(e["id"]) in old["slots"]):
+                        raise HTTPException(422,"Renewal must start after the last slot")
+                    slots=list(old["slots"]) if a=="renew" else []
+                    for i in range(x.count):
+                        slots.append(log("order",agent=new["agent"],quantity=new["quantity"],route=new["route"],due=start+timedelta(hours=i*x.hours)))
+                    new.update(first=start.isoformat(),count=x.count,hours=x.hours,slots=slots)
+                new["state"]={"hold":"held","discontinue":"stopped"}.get(a,"active")
+                detail.update(series=str(x.series or new["slots"][0]),after=new)
+            db.execute(rx_events.insert().values(id=key,patient_id=pid,movement=mv,seq=x.revision+1,action=a,
+                actor=actor,reason=x.reason,request=data,detail=detail,simulation_only=True))
+    except sa.exc.IntegrityError as exc:
+        raise HTTPException(409,"Chart or admission changed. Refresh.") from exc
+    except OverflowError as exc:raise HTTPException(422,"Schedule outside date range") from exc
     return dict(id=key,simulation_only=True)
