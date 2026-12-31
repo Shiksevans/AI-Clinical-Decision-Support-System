@@ -1,0 +1,35 @@
+.ward23{--wa:#4bdcc6;--wb:#849eb636;--wc:#869fc00b;min-width:0;overflow-wrap:anywhere}
+.light .ward23{--wa:#007566}
+.wsummary,.wunits,.wpatient,.wedit fieldset{display:grid;gap:12px}
+.wsummary{grid-template-columns:repeat(6,1fr);margin-bottom:10px}
+.wsummary>div,.wpatient,.wedit,.ward23 .wunits button{padding:16px;border:1px solid var(--wb);background:var(--wc);border-radius:14px}
+.wsummary strong{display:block;font-size:24px;margin-top:6px;color:var(--wa)}
+.ward23 small,.wtop{font-size:13px;line-height:1.6;color:var(--muted,inherit);display:block}
+.wbar,.wbuttons,.wtop,.wbeds,.wfind{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.wbar,.wbeds{margin:18px 0}
+.wbar h2,.wtop svg:first-child{margin:0}
+.wbar h2{margin-right:auto;font-size:20px}
+.wfind{flex:1;min-width:min(100%,220px);flex-wrap:nowrap}
+.wfind input{flex:1}
+.ward23 :is(.wbar,.wbuttons,.wbeds,.wedit) :is(button,input,select),.wshortcut{background:var(--wc,#819abc12);color:inherit;font:inherit;max-width:100%;min-width:0;border:1px solid var(--wb,#849eb644);padding:10px;border-radius:9px;min-height:40px}
+.wbar option,.wedit option{color:#162b39;background:white}
+.ward23 :is(.wedit,.wbar) button.wa,.wshortcut{background:#46ddc4;color:#092531;font-weight:650}
+.wshortcut{display:flex;align-items:center;gap:10px;margin:0 0 18px;cursor:pointer}
+.wunits{grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr))}
+.ward23 .wunits button{display:grid;gap:12px;color:inherit;text-align:left;height:auto;white-space:normal}
+.wunits b{font-size:18px}
+.wtop svg:last-child,.wtop span{margin-left:auto}
+.wtop svg,.wbeds button:enabled{color:var(--wa)}
+.wunits progress{width:100%;height:7px;accent-color:var(--wa)}
+.ward23 :is(.wunits,.wbar,.wbuttons,.wbeds,.wedit) button:enabled{cursor:pointer}
+.ward23 :is(.wunits,.wbar,.wbuttons,.wbeds,.wedit) button:enabled:hover{border-color:var(--wa);box-shadow:0 0 0 1px var(--wa)}
+.wbeds button:disabled{opacity:.6}
+.wpatient{grid-template-columns:1fr 1fr auto;align-items:center;margin:10px 0}
+.whist{grid-column:1/-1}
+.whist p{border-left:3px solid var(--wa);padding-left:14px}
+.wedit fieldset{padding:12px 0;border:0;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
+.wedit label{display:grid;gap:7px}
+.wedit>button{margin:6px 6px 0 0}
+.ward23 [role=alert]{color:#f58a72}
+@media(max-width:950px){.wsummary{grid-template-columns:repeat(3,1fr)}.wpatient{grid-template-columns:1fr 1fr}.wbuttons{grid-column:1/-1}}
+@media(max-width:600px){.wsummary{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.wsummary>div{padding:10px}.wpatient,.wedit fieldset{grid-template-columns:minmax(0,1fr)}.wpatient .wbuttons button{padding:7px;font-size:13px}}

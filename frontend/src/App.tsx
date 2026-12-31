@@ -1,3 +1,5 @@
+import Wards from "./Wards"
+import {Hospital as WardIcon,BedDouble as AdmissionIcon} from "lucide-react"
 import PatientProfile from "./PatientProfile";
 import { directoryUrl } from "./patientRoute";
 import RegisterPatient from "./RegisterPatient";
@@ -51,8 +53,8 @@ type Row = {
 };
 type Status = { database: string; ai: string };
 type Data = { summary: Summary; rows: Row[]; status: Status | null };
-const tabs = ["Overview", "Observations", "System", "Patients", "Alerts"];
-const icons = [LayoutDashboard, List, Server, Users, Bell];
+const tabs = ["Overview", "Observations", "System", "Patients", "Alerts", "Wards & Units", "Admissions"];
+const icons = [LayoutDashboard, List, Server, Users, Bell, WardIcon, AdmissionIcon];
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 const date = (s: string) =>
   new Date(s).toLocaleString("en-GB", {
@@ -504,7 +506,7 @@ export default function App() {
         </div>
         <nav>
           <small>WORKSPACE</small>
-          {[0, 3, 1, 4, 2].map((i) => {
+          {[0, 5, 6, 3, 1, 4, 2].map((i) => {
             const Icon = icons[i];
             return (
               <button
@@ -599,7 +601,7 @@ export default function App() {
                     "Observation activity",
                     "System status",
                     "Patients",
-                    "Alert centre",
+                    "Alert centre", "Wards & Units", "Admissions",
                   ][tab]
                 }
               </h1>
@@ -646,6 +648,8 @@ export default function App() {
                 : "Dashboard unavailable. Start FastAPI on port 8000 and refresh."}
             </section>
           )}
+          {tab === 0 && <button className="wshortcut" onClick={()=>go(5)}><WardIcon size={18}/> Wards &amp; Units →</button>}
+          {(tab===5||tab===6)&&<Wards key={tab} admissions={tab===6} refresh={refresh}/>}
           {tab === 3 && (
             <Directory
               reload={() => setRefresh((n) => n + 1)}

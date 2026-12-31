@@ -1,0 +1,30 @@
+import sqlalchemy as sa
+from app.database import Base
+
+beds = sa.Table("ward_beds", Base.metadata,
+    sa.Column("code",sa.String(16),primary_key=True),
+    sa.Column("unit",sa.String(16),nullable=False),
+    sa.Column("label",sa.String(80),nullable=False),
+    sa.Column("department",sa.String(80),nullable=False),
+)
+moves = sa.Table("ward_movements", Base.metadata,
+    sa.Column("id",sa.Uuid,primary_key=True),
+    sa.Column("patient_id",sa.Uuid,sa.ForeignKey("patients.id",ondelete="RESTRICT"),nullable=False),
+    sa.Column("seq",sa.Integer,nullable=False),
+    sa.Column("action",sa.String(12),nullable=False),
+    sa.Column("origin",sa.String(16),sa.ForeignKey("ward_beds.code",ondelete="RESTRICT")),
+    sa.Column("destination",sa.String(16),sa.ForeignKey("ward_beds.code",ondelete="RESTRICT")),
+    sa.Column("recorded_by",sa.String(120),nullable=False),
+    sa.Column("reason",sa.String(500),nullable=False),
+    sa.Column("at_time",sa.DateTime(timezone=True),nullable=False,server_default=sa.func.now()),
+    sa.Column("simulation_only",sa.Boolean,nullable=False),
+    sa.UniqueConstraint("patient_id","seq",name="uq_ward_sequence"),
+    sa.CheckConstraint("simulation_only AND seq>0 AND length(trim(recorded_by))>0 AND length(trim(reason))>0",name="ck_ward_demo"),
+    sa.CheckConstraint("(action='admit' AND origin IS NULL AND destination IS NOT NULL) OR (action='transfer' AND origin IS NOT NULL AND destination IS NOT NULL AND origin<>destination) OR (action='discharge' AND origin IS NOT NULL AND destination IS NULL)",name="ck_ward_action"),
+)
+occupancy = sa.Table("ward_occupancy", Base.metadata,
+    sa.Column("patient_id",sa.Uuid,sa.ForeignKey("patients.id",ondelete="RESTRICT"),primary_key=True),
+    sa.Column("bed",sa.String(16),sa.ForeignKey("ward_beds.code",ondelete="RESTRICT"),nullable=False,unique=True),
+    sa.Column("admitted_at",sa.DateTime(timezone=True),nullable=False),
+    sa.Column("moved_at",sa.DateTime(timezone=True),nullable=False),
+)

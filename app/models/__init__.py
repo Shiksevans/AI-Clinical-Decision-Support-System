@@ -63,3 +63,5 @@ from app.models.delivery import (
 from app.models.postpartum import PostpartumLink
 
 from app.models import neonatal as neonatal
+
+from app.models import ward_admissions as ward_admissions
