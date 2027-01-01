@@ -1,0 +1,10 @@
+.profile34{margin:14px 0;min-width:0;overflow-wrap:anywhere}
+.profile34>nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:8px}
+.profile34>nav>button{min-height:46px;text-align:left;white-space:normal;padding:10px 13px;border:1px solid #479f9855;border-radius:10px;background:#35988b12;color:inherit;font-weight:600}
+.profile34>nav>button:hover{border-color:#30baaa}
+.profile34>nav>button[aria-pressed=true]{background:#49d6be;color:#082831}
+.profile34 .pane34{margin:12px 0;border:1px solid #5b879455;border-radius:12px;padding:12px;overflow:auto}
+.profile34 .pane34>header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px;color:inherit}
+.profile34 .pane34>details,.profile34 .pane34>article{padding:12px 0;border-top:1px solid #69859744}
+.profile34 summary{cursor:pointer}
+.profile34 .pane34 table{min-width:500px}

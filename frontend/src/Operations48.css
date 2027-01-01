@@ -1,0 +1,10 @@
+.ops48{border:1px solid #7197ae55;border-radius:12px;padding:14px;margin:12px 0;overflow-wrap:anywhere}
+.ops48>button{background:#49d8c1;color:#0d2932;font-weight:650}
+.ops48 fieldset,.totals48,.list48{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px;min-width:0;border:0;padding:12px 0}
+.ops48 label{display:grid;gap:6px;align-content:start;min-width:0}
+.ops48 :is(select,input:not([type=checkbox])){box-sizing:border-box;padding:10px;max-width:100%;min-width:0;background:#6b93b517;color:inherit;border:1px solid #7aa1b977;border-radius:8px}
+.ops48 option{color:#132738;background:white}
+.list48,.ops48 details{max-height:300px;overflow:auto}
+.list48>div,.totals48>*{padding:12px;background:#318c9d19;border-radius:9px}
+.list48 strong{color:#de9745}
+.ops48 summary{cursor:pointer}
