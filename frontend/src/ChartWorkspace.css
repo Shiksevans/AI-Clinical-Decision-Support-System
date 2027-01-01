@@ -1,0 +1,53 @@
+dialog.registration.chartSheet35[open]{display:flex;flex-direction:column;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;padding:0;overflow:hidden;border:0;border-radius:0;box-sizing:border-box;background:var(--card);color:var(--ink)}
+dialog.registration.chartSheet35.compact35[open]{width:min(94vw,850px);height:92dvh;border-radius:16px}
+.chartSheet35>.form-head{padding:8px 18px;gap:10px;flex:none;border-bottom:1px solid var(--edge)}
+.chartSheet35>.form-head h2{font-size:16px;margin:0;margin-right:auto}
+.chartSheet35>.receipt{padding:0;flex:1;min-height:0;overflow:auto;container-type:inline-size}
+.chartSheet35>.receipt>p{margin:6px 16px;font-size:12px}
+.chartSheet35>.receipt:has(.chart35)>p{display:none}
+.chart35{height:100%;display:flex;flex-direction:column;overflow-wrap:anywhere;line-height:1.5}
+.chart35 [hidden]{display:none!important}
+.identity35,.layout35,.facts35,.split35{display:grid;gap:12px}
+.identity35{grid-template-columns:1fr 1fr;align-items:center;background:#24c9b310;border-bottom:1px solid #6588aa44;padding:14px 24px;max-height:25%;overflow:auto;flex:none}
+.identity35 b{font-size:18px;display:block}
+.chart35 small{font-size:13px;opacity:.86}
+.identity35 small,.facts35 small,.split35 small{display:block}
+.layout35{grid-template-columns:225px minmax(0,1fr);flex:1;min-height:0;gap:0}
+.layout35>nav{display:flex;flex-direction:column;padding:15px 10px;gap:6px;border-right:1px solid #69859744;overflow:auto;background:#7795a008}
+.chart35 button,.form-head button.size35{font:inherit;color:inherit;background:#729dbc10;border:1px solid #729dbc55;border-radius:9px;padding:9px 12px;cursor:pointer;white-space:normal;max-width:100%}
+.chart35 button:hover,.form-head button.size35:hover{border-color:#29c9b0}
+.chart35 button:disabled{opacity:.6;cursor:default}
+.layout35>nav>button{text-align:left;border-color:transparent;background:none;font-size:14px;min-height:44px;flex-shrink:0}
+.layout35>nav>button[aria-pressed=true]{color:#082b32;background:#49d6be;font-weight:700}
+.layout35>nav>button span{float:right;font-variant-numeric:tabular-nums}
+.content35{overflow:auto;min-width:0;padding:clamp(12px,2.5vw,36px);scrollbar-gutter:stable}
+.content35>.profile34,.chart35 .profile34 .pane34{margin:0;padding:0;border:0}
+.content35 article,.facts35>div{border:1px solid #7896b244;border-radius:13px;padding:16px;background:#7b98ac08;margin:14px 0}
+.content35 h3{margin:0 0 10px;font-size:16px}
+.facts35{grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));margin-top:12px}
+.facts35>div{margin:0}
+.facts35 b{display:block;margin-top:6px}
+.facts35 small{text-transform:capitalize}
+.split35{grid-template-columns:1fr 1fr}
+.split35 article{margin:0;min-width:0}
+.split35 button,.content35>article button{display:block;text-align:left;margin-block:7px}
+.bar35{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bar35 h2{margin:0 auto 8px 0}
+.chart35 .dxstep td,.chart35 .dxstep th{padding:9px;border-bottom:1px solid #7b98ac33}
+.chart35 .dxstep table{min-width:620px}
+@container (max-width:900px){
+.layout35{display:flex;flex-direction:column}
+.layout35>nav{flex-direction:row;border-right:0;border-bottom:1px solid #69859744;padding:5px;flex:none}
+.layout35>nav>button{white-space:nowrap}
+.layout35>nav>button span{margin-left:8px}
+.content35{flex:1;min-height:0}
+.identity35{padding:8px 12px}
+.identity35 b{font-size:15px}
+.split35{grid-template-columns:1fr}
+}
+@container (max-width:540px){.identity35{grid-template-columns:1fr;gap:3px}.identity35 small{font-size:12px}.facts35{grid-template-columns:1fr 1fr;gap:6px}.facts35>div{padding:9px}}
+@media(max-width:520px){.chartSheet35>.form-head{padding:7px}.chartSheet35>.form-head h2{font-size:13px}.form-head button.size35{font-size:12px}}
+.line35{display:flex;grid-column:1/-1;gap:10px 24px;align-items:center;flex-wrap:wrap;font-size:13px;border-top:1px solid #7896b244;padding-top:7px}
+.identity35>div:first-child>small:first-of-type{display:inline;color:inherit;border:1px solid #d3934566;border-radius:6px;margin-left:6px;padding:2px 5px}
+.identity35>div:first-child>b{display:inline}
+@container(max-width:540px){.line35{font-size:12px;gap:3px}}

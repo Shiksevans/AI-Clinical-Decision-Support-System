@@ -1,0 +1,13 @@
+.doctor27{margin:14px 0;overflow-wrap:anywhere;text-align:left}
+.doctor27 button,.doctor27 :is(textarea,select,input){font:inherit;color:inherit;background:#839bb017;border:1px solid #829ab852;border-radius:9px;padding:10px;max-width:100%;box-sizing:border-box}
+.doctor27 :is(textarea,select,input:not([type=checkbox])){display:block;width:100%;margin-top:6px}
+.doctor27 option{background:white;color:#122338}
+.doctor27 fieldset{min-width:0;border:none;padding:0}
+.doctor27 label,.doctor27 small,.doctor27 b{display:block;margin:10px 0 4px}
+.doctor27 article,.doctor27 .dcontext{padding:14px;border-radius:12px;border:1px solid #8199ad44;margin:12px 0}
+.doctor27 .dcontext{border-left:4px solid #38bbaa}
+.doctor27 .dvalue{white-space:pre-wrap;margin:10px 0}
+.doctor27 .dtabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.doctor27 button{cursor:pointer;height:auto}
+.doctor27 button:disabled{opacity:.65;cursor:default}
+.doctor27 button.dprimary{background:#46ddc4;color:#092531;font-weight:700}

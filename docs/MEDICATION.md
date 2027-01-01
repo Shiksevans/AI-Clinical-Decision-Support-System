@@ -50,3 +50,12 @@ Select a class or search the generic name. Manually choose a product form, whole
 24 days. No defaults for drug, dose, route or BD times on new named orders.
 This illustrative list is not a validated formulary. No dose, allergy or interaction
 checks. Never use with real patients. Older demo records retain their demo units.
+
+## Simulation units and collection
+All 28 locations appear in Medications, including empty units. Dental, ENT, ophthalmology,
+renal/dialysis, physiotherapy and general outpatient use visit spaces. Day observation
+retains its previous classification. Visits share movement history and exclusive location
+allocation with admissions. End one encounter before changing care type.
+Under Pharmacy, dispense then choose Dispensed and confirm collection per slot.
+Collection is final and separate from administration. Close visits after resolving
+orders. Outstanding slots leave the active queue on closure. No inventory or billing.
