@@ -1,3 +1,4 @@
+import Assessment,{WardPrint} from "./Assessment"
 import Medication,{MedHistory} from "./Medication"
 import {useEffect,useState,useRef} from "react"
 import PatientProfile from "./PatientProfile"
@@ -129,6 +130,8 @@ export default function Nursing({unit,people,refresh,reload}:{unit:string;people
         const assignment=items.find(e=>e.kind==="assign"&&e.patient_id===r.patient_id&&e.movement===r.movement&&e.day===day&&e.shift===shift)
         return <button key={r.patient_id} aria-pressed={focus===r.patient_id} onClick={()=>{choose(r.patient_id);tell("")}}><b>{r.bed} · {who(person(r)!)}</b><small>{assignment?"Nurse · "+assignment.body:"Unassigned"}</small></button>
       })}</div>
+      {!focus&&roster.length>0&&<WardPrint rows={roster} day={day} shift={shift}/>}
+      {active&&chosen&&<Assessment key={focus+":"+chosen.movement+day+shift} id={focus} movement={chosen.movement} day={day} shift={shift}/>}
       {!roster.length&&<p>No patients admitted to this ward.</p>}
       {active&&chosen&&<><PatientProfile id={active.id} name={who(active)} reload={reload}/><small>{active.medical_record_number} · {active.bed}</small>
         <div className="wbuttons">{["assign","note","task","observation","sbar"].map(k=><button key={k} disabled={!day||!active.is_active} onClick={()=>edit({row:chosen,p:active,kind:k})}>{labels[k]}</button>)}</div></>}

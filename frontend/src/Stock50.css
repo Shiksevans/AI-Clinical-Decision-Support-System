@@ -1,0 +1,9 @@
+.stock50{grid-column:1/-1;min-width:0;padding:14px;border-radius:12px;border:1px solid #6897ad66;border-left:4px solid #31c8ad;background:#489baf0d;overflow-wrap:anywhere;margin:10px 0}
+.stock50 .filters50{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.stock50 button[aria-pressed=true]{background:#43dac1;color:#082a32}
+.stock50 .rows50{max-height:340px;overflow:auto}
+.stock50 .rows50 details{padding:12px 0;border-bottom:1px solid #7595a544}
+.stock50 [data-level]{color:#db954a}
+.stock50 [data-level="In stock"]{color:#23bda6}
+.stock50 [data-level="Out of stock"]{color:#eb706f}
+.stock50 [data-level="Expired"]{color:#ba8bef}

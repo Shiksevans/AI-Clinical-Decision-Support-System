@@ -1,10 +1,11 @@
+import {Coverage,hint,useStock} from "./Stock50"
 import {useState,useEffect,useRef} from "react"
 type Course={dose_unit?:string;bd_second?:string;daily_first?:string;form?:string;duration?:number;agent:string;route:string;quantity:number;count:number;hours:number;first:string;series:string;state:string;pending:string[];change:string;actor:string;ack:string|null}
 type Event={id:string;action:string;reason:string;created:string;actor:string;movement:number;detail:{before?:Course;after?:Course;reviewed?:Course[]}}
 type Chart={version:number;revision:number;courses:Course[];events:Event[]}
 const when=(s:string)=>new Date(s).toLocaleString("en-GB",{timeZone:"Africa/Nairobi",dateStyle:"medium",timeStyle:"short"})
-const products:Record<string,string[]>={"Antibiotics": ["Amoxicillin", "Ampicillin", "Azithromycin", "Cefalexin", "Ceftriaxone", "Ciprofloxacin", "Doxycycline", "Gentamicin", "Metronidazole", "Vancomycin"], "Analgesics": ["Paracetamol", "Ibuprofen", "Diclofenac"], "Antifungals": ["Fluconazole", "Nystatin"], "Antivirals": ["Aciclovir", "Oseltamivir"], "Antihypertensives": ["Amlodipine", "Enalapril", "Losartan"], "Antidiabetics": ["Metformin", "Gliclazide"], "Antiemetics": ["Ondansetron", "Metoclopramide"], "Antihistamines": ["Cetirizine", "Loratadine"], "Gastrointestinal": ["Omeprazole", "Pantoprazole"], "Bronchodilators": ["Salbutamol", "Ipratropium"], "Training placeholders": ["Demo A", "Demo B", "Demo C", "Demo D"]}
-function MedicineFields({old}:{old?:Course}){
+import {products} from "./Products50"
+function MedicineFields({old,stock}:{old?:Course;stock:ReturnType<typeof useStock>}){
   const [group,setGroup]=useState("")
   const [term,search]=useState("")
   const [choice,pick]=useState(old?.agent||"")
@@ -14,7 +15,7 @@ function MedicineFields({old}:{old?:Course}){
   return <>
     <label>Medication class<select value={group} onChange={e=>{setGroup(e.target.value);search("");pick("")}}><option value="">All classes</option>{Object.keys(products).map(k=><option key={k}>{k}</option>)}</select></label>
     <label>Search by generic name<input type="search" placeholder="Type a medicine name" value={term} onChange={e=>{search(e.target.value);pick("")}}/></label>
-    <label>Medicine<select name="agent" value={choice} onChange={e=>pick(e.target.value)} required><option value="">{matches.length?"Select medicine":"No matching medicines"}</option>{matches.map(m=><option key={m}>{m}</option>)}</select></label>
+    <label>Medicine<select name="agent" value={choice} onChange={e=>pick(e.target.value)} required><option value="">{matches.length?"Select medicine":"No matching medicines"}</option>{matches.map(m=><option key={m} value={m}>{m} · {hint(stock,m)}</option>)}</select></label>
     <label>Product form<select key={"form"+choice} name="form" required defaultValue={previous?.form||""}><option value="">Select form</option>{[...new Set([...(cef?["Injection"]:["Tablet","Capsule","Injection","Solution","Suspension","Inhaler","Cream"]),...(previous?.form?[previous.form]:[])])].map(n=><option key={n}>{n}</option>)}</select></label>
     <label>Amount per dose<input key={"qty"+choice} name="quantity" type="number" min={1} max={999} step={1} defaultValue={previous?.quantity} required/></label>
     <label>Dose unit<select name="dose_unit" key={"unit"+choice} defaultValue={previous?.dose_unit||""} required><option value="">Choose unit</option>{(choice.startsWith("Demo ")?["demo units"]:cef?["mg","g"]:["mg","g","micrograms","mL","units"]).map(n=><option key={n}>{n}</option>)}</select></label>
@@ -38,6 +39,19 @@ export default function Prescriptions({id,movement,version,label,reload,enabled}
   const repeat=freq==="repeat",bd=freq==="bd"
   const [data,set]=useState<Chart>()
   const [edit,form]=useState<{action:string;c?:Course}>()
+  const stock=useStock(!!edit)
+  const form50=useRef<HTMLFormElement>(null)
+  const [fields50,change50]=useState<Record<string,string>>({})
+  const [rev50,trigger50]=useState(0)
+  useEffect(()=>{
+    if(!edit||!form50.current)return
+    const f:Record<string,string>={}
+    for(const el of Array.from(form50.current.elements)){
+      if((el instanceof HTMLInputElement||el instanceof HTMLSelectElement)&&el.name)f[el.name]=el.value
+    }
+    if(["renew","resume"].includes(edit.action)&&edit.c)Object.assign(f,{agent:edit.c.agent,quantity:String(edit.c.quantity),form:edit.c.form||"Unspecified",dose_unit:edit.c.dose_unit||"demo units"})
+    change50(f)
+  },[edit,rev50])
   const [review,preview]=useState<{body:string;key:string;text:string}>()
   const [msg,fail]=useState("")
   const [busy,lock]=useState(false)
@@ -82,7 +96,7 @@ export default function Prescriptions({id,movement,version,label,reload,enabled}
       {old&&<p>Current · {summary(old)} · {old.pending.length} outstanding · {old.state}</p>}
       {["modify","hold","discontinue"].includes(a)&&<p>All outstanding slots in this prescription will be cancelled immediately. Previously recorded outcomes are preserved.</p>}
       {a==="reconcile"&&<><p>Compare these entries with the simulated history and record discrepancies. Make any changes separately.</p>{data.courses.map(c=><p key={c.series}>{summary(c)} · {c.state}</p>)}</>}
-      <form onSubmit={e=>{
+      <form ref={form50} onChange={()=>trigger50(n=>n+1)} onSubmit={e=>{
         e.preventDefault()
         if(review||busy)return
         const f=new FormData(e.currentTarget)
@@ -100,7 +114,7 @@ export default function Prescriptions({id,movement,version,label,reload,enabled}
         preview({key:crypto.randomUUID(),body:JSON.stringify(body),text:[verbs[a],body.agent,body.form,body.duration&&(bd?body.duration/24+" days":body.duration+" h duration"),body.quantity&&body.quantity+" "+body.dose_unit,body.route,body.first&&when(body.first)+" EAT",body.bd_second?"BD · twice daily at "+read("due").slice(11,16)+" and "+body.bd_second+" EAT · "+count+" doses":body.count===1?"Once":body.count&&body.count+" slots every "+body.hours+" h",body.reason].filter(Boolean).join(" · ")})
       }}>
         <fieldset disabled={!!review||busy}>
-          {drug&&<MedicineFields old={old}/>}
+          {drug&&<MedicineFields old={old} stock={stock}/>}
           {schedule&&<><label>First future slot · EAT<input name="due" type="datetime-local" required/></label>
           <label>Frequency<select name="frequency" value={freq} onChange={e=>frequency(e.target.value)}><option value="once">Once</option><option value="bd">BD · Twice daily</option><option value="repeat">Repeat at a set interval</option></select></label>
           {bd&&<><label>Second daily time · EAT<input type="time" name="second" defaultValue={old?.bd_second||""} required/></label>
@@ -111,6 +125,7 @@ export default function Prescriptions({id,movement,version,label,reload,enabled}
           <label>Duration unit<select name="period"><option value="1">Hours</option><option value="24">Days</option></select></label>
           <small>First dose included. End time excluded. Maximum 48 doses per entry.</small></>}
           </>}
+          {schedule&&<Coverage f={fields50} s={stock}/> }
           <label>Reason or review findings<textarea required maxLength={1000} name="reason"/></label>
           <button>Review change</button>
         </fieldset>
