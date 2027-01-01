@@ -1,3 +1,5 @@
+import Diagnostics from "./Diagnostics"
+import {FlaskConical as DxIcon} from "lucide-react"
 import MedicationFlow from "./MedicationFlow"
 import {Pill as MedIcon} from "lucide-react"
 import Wards from "./Wards"
@@ -55,8 +57,8 @@ type Row = {
 };
 type Status = { database: string; ai: string };
 type Data = { summary: Summary; rows: Row[]; status: Status | null };
-const tabs = ["Overview", "Observations", "System", "Patients", "Alerts", "Wards & Units", "Admissions", "Medications"];
-const icons = [LayoutDashboard, List, Server, Users, Bell, WardIcon, AdmissionIcon, MedIcon];
+const tabs = ["Overview", "Observations", "System", "Patients", "Alerts", "Wards & Units", "Admissions", "Medications", "Lab & Radiology"];
+const icons = [LayoutDashboard, List, Server, Users, Bell, WardIcon, AdmissionIcon, MedIcon, DxIcon];
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 const date = (s: string) =>
   new Date(s).toLocaleString("en-GB", {
@@ -510,7 +512,7 @@ export default function App() {
         </div>
         <nav>
           <small>WORKSPACE</small>
-          {[0, 7, 5, 6, 3, 1, 4, 2].map((i) => {
+          {[0, 7, 8, 5, 6, 3, 1, 4, 2].map((i) => {
             const Icon = icons[i];
             return (
               <button
@@ -605,7 +607,7 @@ export default function App() {
                     "Observation activity",
                     "System status",
                     "Patients",
-                    "Alert centre", "Wards & Units", "Admissions", "Medications",
+                    "Alert centre", "Wards & Units", "Admissions", "Medications", "Lab & Radiology",
                   ][tab]
                 }
               </h1>
@@ -653,6 +655,7 @@ export default function App() {
             </section>
           )}
           {tab === 0 && <button className="wshortcut" onClick={()=>go(5)}><WardIcon size={18}/> Wards &amp; Units →</button>}
+          {tab===8&&<Diagnostics/>}
           {tab===7&&<MedicationFlow refresh={refresh}/>}
           {(tab===5||tab===6)&&<Wards registered={registeredMRN} key={tab+registeredMRN} admissions={tab===6} refresh={refresh}/>}
           {tab === 3 && (

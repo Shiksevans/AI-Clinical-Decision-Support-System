@@ -135,7 +135,7 @@ export default function Medication({unit,people,focus,refresh,nurseOnly=false,af
         return <article key={o.id}><b>{row.bed} · {name(p)} · #{o.seq}</b><p>{detail(o)} EAT</p>
           {o.issue?<small>Dispensed · {o.issue.pharmacist} · Batch {o.issue.batch} · {stamp(o.issue.issued)} EAT</small>:o===item?<small>Awaiting pharmacy · Given unavailable</small>:null}
           <strong>{o===item?(overdue(o)?"Overdue":"Scheduled"):item.kind}</strong> · {item.note}
-          {patient&&item.kind!=="cancelled"&&<button disabled={!p.is_active} onClick={()=>change({row,p,kind:"result",target:item,order:o})}>{item===o?(o.issue?"Record administration":"Record non-administration"):"Correct status"}</button>}</article>
+          {patient&&item.kind!=="collected"&&item.kind!=="cancelled"&&<button disabled={!p.is_active} onClick={()=>change({row,p,kind:"result",target:item,order:o})}>{item===o?(o.issue?"Record administration":"Record non-administration"):"Correct status"}</button>}</article>
       })}
       {patient&&<><h4>Current admission and allergy history</h4><Log items={items}/></>}
     </>}

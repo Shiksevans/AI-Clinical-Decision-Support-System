@@ -1,0 +1,20 @@
+.dx30{overflow-wrap:anywhere;text-align:left}
+article.dx30{border:1px solid #8099bb55;padding:16px;border-radius:14px;margin:14px 0;background:#819abc0c}
+.dx30 :is(button,input,select,textarea){box-sizing:border-box;font:inherit;height:auto;color:inherit;padding:10px;border:1px solid #829ab866;background:#819abc12;border-radius:9px;max-width:100%}
+.dx30 option{color:#102738;background:white}
+.dx30 button,.dx30 summary{cursor:pointer;font-weight:650}
+.dx30 button[aria-pressed=true],.dx30 form button{color:#092531;background:#46ddc4}
+.dx30 .dxbar{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.dx30 .dxbar input{flex:1 1 240px}
+.dx30 fieldset{min-width:0;border:none;padding:6px 0}
+.dx30 label,.dx30 details{display:block;margin:12px 0}
+.dx30 form :is(input:not([type=checkbox]),textarea){display:block;width:100%;margin:5px 0}
+.dx30 .dxstep{border-left:3px solid #38bbaa;padding:7px 12px;margin:8px 0}
+.dx30 p{white-space:pre-wrap}
+
+.dx30 .params31{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:8px;border-bottom:1px solid #839ab44d}
+.dx30 .params31 label{min-width:0;font-size:13px}
+.dx30 .values31,.notice31,.trend31{padding:12px;border:1px solid #38bbaa66;background:#38bbaa0c;border-radius:10px;margin:10px 0;overflow-wrap:anywhere}
+.trend31 summary{cursor:pointer;font-weight:bold}
+.trend31 svg{display:block;max-height:200px}
+@media(max-width:760px){.dx30 .params31{grid-template-columns:1fr 1fr}.params31 label:first-child{grid-column:1/-1}.dx30 .params31 label{margin:3px 0}}

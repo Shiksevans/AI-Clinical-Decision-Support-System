@@ -1,0 +1,13 @@
+.flow42{min-width:0;margin:14px 0;padding:16px;border:1px solid #68949b62;border-radius:14px;overflow-wrap:anywhere}
+.flow42 h3{margin:0 0 12px}
+.flow42 summary{cursor:pointer;font-weight:650}
+.actions42{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+.flow42 .actions42 button[aria-pressed=true],.flow42 button[type=submit]{background:#44d9c2;color:#082937;font-weight:650}
+.flow42 fieldset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr));gap:14px;border:0;padding:14px 0;min-width:0}
+.flow42 fieldset>p,.flow42 fieldset>.actions42{grid-column:1/-1}
+.flow42 label{display:grid;gap:6px;min-width:0;align-content:start}
+.flow42 :is(textarea,select,input:not([type=checkbox])){box-sizing:border-box;min-width:0;max-width:100%;padding:10px;border:1px solid #789dac77;border-radius:8px;color:inherit;background:#628ca518;font:inherit}
+.flow42 option{background:#152539;color:white}
+.flow42 textarea{min-height:78px;resize:vertical}
+.row42{border-left:3px solid #2bbda8;padding:10px 14px;margin:12px 0;display:grid;gap:6px;background:#709ab510;white-space:pre-wrap}
+.row42 button{justify-self:start}
